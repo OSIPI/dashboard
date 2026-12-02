@@ -13,7 +13,7 @@ export const dashboardTools = [
 		id: 'discovery',
 		label: 'Discover BIDS & DICOM series',
 		description:
-			'Browse subjects and series locally. DICOM discovery reads headers; pixel decoding is not available.',
+			'Browse subjects and series locally. Local DICOM discovery reads headers; general pixel decoding is not available.',
 		action: 'Browse local data',
 		destination: 'library'
 	},
@@ -23,6 +23,14 @@ export const dashboardTools = [
 		description: 'Navigate slices, zoom, pan, adjust windowing and compare acquisition panes.',
 		action: 'Open viewer',
 		destination: 'viewer'
+	},
+	{
+		id: 'dce-example',
+		label: 'Explore the synthetic DCE example',
+		description:
+			'View public OSIPI P1 visit 1 DICOM timepoints and six VFA inputs with checksum validation and timing provenance. Example viewing only; no DCE fitting or T1/B1 maps.',
+		action: 'Open DCE example',
+		destination: 'dce-example'
 	},
 	{
 		id: 'roi',

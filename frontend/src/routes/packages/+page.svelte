@@ -82,6 +82,7 @@
 	function toolHref(destination: (typeof dashboardTools)[number]['destination']): string {
 		if (destination === 'library') return resolve('/');
 		if (destination === 'viewer') return resolve('/viewer');
+		if (destination === 'dce-example') return resolve('/dce-example');
 		return `${resolve('/viewer')}?${new URLSearchParams({ panel: destination })}`;
 	}
 	function demoHref(registry: string, method: string): string {

@@ -21,3 +21,14 @@
 2026-11-17 · OpenCode · Implemented the approved catalog improvements on main: consistent method-ID counts, five dashboard method entries, eight shared-tool families, and a six-item issue/PR-backed roadmap with explicit snapshot/priority limits. Added preselected synthetic demo links, saved-scan inspector links, and release-pinned implementation file/line links from native source inspection. Svelte check passed with zero errors/warnings; local catalog screenshot inspected. No application tests or publication performed.
 
 2026-11-17 · OpenCode · Added root and frontend AGENTS.md rules requiring capability catalog updates alongside relevant development, with accurate library/dashboard coverage, tracked roadmap statuses, snapshot dates and source/action links. Documentation-only change; no tests or publication performed.
+
+2026-12-02 — OpenCode — Implemented public synthetic DCE P1 visit 1 viewer via pinned official GitHub DICOMs, SHA256 per volume, bounded cancellable decoding, 65 timepoints, slices and six VFA inputs; linked original OSF ZIP and documented header versus simulation timing. IVIM analysis/import code unchanged; no tests or publication.
+Official dynamic/VFA HTTP probes returned 200 with CORS *, focused TypeScript/Svelte compilation and whitespace checks passed; no browser decoding/navigation session was executed. OSF redirect CORS restriction avoided without a proxy or hosted scan.
+
+2026-12-02 — OpenCode — Partner DCE captures: loaded genuine public-source DCE timepoint 21 (95.235 s) and VFA 20° at native slice 8 in isolated headless Playwright; saved and visually inspected partner-update/screenshots/dce-timepoint.png and dce-vfa.png (1152×1057 each), with display window 0–300.
+No code edits or application tests; only console error was unrelated favicon.ico 404. Closed the task tab and stopped only the task-owned local preview.
+
+2026-12-02 — OpenCode — Local DCE integration: inspected branch/worktree divergence and isolated the nine DCE source/documentation/changelog paths; unrelated ROI and presentation commits will not be merged. Preparing a scoped feature commit for selective integration into the existing local-main worktree; no tests, remote operations or PowerPoint changes.
+
+2026-12-02 — OpenCode — Local main integration: selectively applied DCE commit 7a21177411b0204cf8a577a1176f44d782117ce0 onto main baseline 143c12c6e927e16bbd8ebbf95387b493399be4af, preserving main's changelog and excluding unrelated feature-branch history. Added only the required catalog entry/link for the viewing-only DCE example; staged scope and whitespace checked, no tests or remote verification.
+Focused TypeScript compilation (DCE/catalog) and Svelte client compilation (DCE/home/packages) passed on the integrated main tree with zero Svelte warnings; no application tests or broad build ran.

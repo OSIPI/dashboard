@@ -36,7 +36,14 @@ Alternatively use Python 3.11+ with `numpy==2.3.5` and `nibabel==5.3.3` installe
 
 Downloads, extraction and local verification outputs stay in gitignored `data/`. Do not stage, commit, package or publish them. Preparation is for local verification only. OSIPI Pages, GitHub Release archives and future GHCR images are built without MRI samples; the public dashboard imports the dataset directly from Zenodo in the browser. Release and container builds fail if local prepared data could enter an artifact.
 
-## DCE Challenge References (Not Used By The Viewer)
+## DCE Challenge References
+
+The public `/dce-example` route now opens synthetic P1 visit 1 DCE and VFA
+images directly from a pinned official OSIPI GitHub source, with per-volume
+integrity checks. It is independent of the IVIM viewer and does not use any
+local archives below. See [the DCE example guide](../../docs/dce-example.md)
+for transport restrictions, attribution, timing provenance and viewing-only
+limits. The OSF links below download original resources, not in-app imports.
 
 ## Download Synthetic Data
 

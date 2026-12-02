@@ -162,6 +162,17 @@
 			{error}
 		</p>{/if}
 	<div class="px-4 pb-8 sm:px-6">
+		<div
+			class="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"
+		>
+			<div>
+				<h2 class="text-sm font-semibold">Synthetic DCE example · P1 visit 1</h2>
+				<p class="mt-1 text-xs text-muted-foreground">
+					Public OSIPI DICOM images, timepoint navigation and VFA inputs. Viewing only, no fitting.
+				</p>
+			</div>
+			<a class="button button-outline min-h-11" href={resolve('/dce-example')}>Open DCE example</a>
+		</div>
 		{#if loading}<p class="py-12 text-center text-sm text-muted-foreground" role="status">
 				Opening local storage…
 			</p>

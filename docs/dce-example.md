@@ -1,0 +1,158 @@
+# Public synthetic DCE example
+
+The local dataset library links to `/dce-example` (`/dashboard/dce-example` on
+Pages). This is an independent, viewing-only example: it does not change IVIM,
+the general local-file importer, analysis catalogs, or fitting APIs.
+
+## What opens
+
+OSIPI DCE Challenge **Synthetic_P1, Visit1**, not a clinical perfusion acquisition.
+The challenge replaced the RIDER DCE and VFA signals with simulated signals.
+The original study also contains acquired anatomical/diffusion series; this
+viewer intentionally does not load them.
+
+- Dynamic series: 65 timepoints, each 256 × 256 × 16, 1 × 1 × 5 mm.
+- Six separate VFA input stacks: 5°, 10°, 15°, 20°, 25°, 30°.
+- Native DICOM rows/columns and increasing LPS z slices, no reorientation,
+  registration, interpolation, normalization, smoothing, or fitted maps.
+- Native unsigned 12-bit samples in 16-bit explicit-VR little-endian DICOM;
+  DICOM stored-bit decoding and declared linear scaling are applied.
+- Slice and timepoint navigation, grayscale display window, sequence metadata.
+- VFA is input inspection/QA, **not T1 estimation**. No B1 map was identified.
+  No T1/B1 correction, AIF fitting, Ktrans, or other parameter maps are produced.
+  Supplied challenge R10/AIF are reference inputs, not computed viewer results.
+
+## Public transport, integrity and limits
+
+The **original complete P1 ZIP** remains available from its official resource:
+
+<https://osf.io/download/stmua/>
+
+200,646,930 bytes; SHA256
+`fa05af5208b75976918910f2ab2ceb134cd7decb13cc704a261cdd15de98c093`.
+
+The application does **not** fetch/extract this ZIP. Narrow HTTP probes on
+2026-12-02 found missing `Access-Control-Allow-Origin` on the OSF/Waterbutler
+redirect responses. A terminal download succeeding does not establish a
+browser-readable redirect chain. We do not add a proxy, embed expiring signed
+object-storage URLs, or bypass CORS.
+
+Instead, the official OSIPI repository already publishes the individual DICOMs:
+
+<https://github.com/OSIPI/TF6.2_DCE-DSC-MRI_Challenges/tree/21011076eea84f86e60e2b0ca99103e4c0041127/ChallengeDICOMData/Synthetic_Data/Synthetic_P1/Visit1/21-03-1904-BRAINRESEARCH-24118>
+
+The worker requests only fixed, URL-encoded paths from
+`https://raw.githubusercontent.com/OSIPI/TF6.2_DCE-DSC-MRI_Challenges/21011076eea84f86e60e2b0ca99103e4c0041127/`
+under that study. An actual GET of the first dynamic DICOM returned HTTP 200,
+`Access-Control-Allow-Origin: *`, 133,132 bytes, and bytes identical to the
+corresponding OSF ZIP member. No GitHub API calls are needed at runtime.
+
+`frontend/src/lib/imports/dce-catalog.ts` pins SHA256 for the concatenation of
+each volume's 16 original DICOM files in lexical filename order. The catalog
+was derived from the existing local official ZIP **only during development**;
+all 1,136 selected files (1,040 dynamic + 96 VFA) were first matched by size
+and Git blob hash against the official GitHub tree
+`6fb6646029dbf352c05a08d6285de95a2ff73956`. No MRI bytes are shipped.
+To update the catalog, explicitly select a new official commit, inspect its
+study/tree and source metadata, match the original files, and recompute these
+volume hashes. Do not silently follow `main` or replace a failing hash.
+
+Before any DICOM parsing, the worker verifies the selected volume SHA256.
+It then validates encoding, pixel payload bounds, geometry, slice spacing,
+acquisition number/time, TR/TE and flip angle. Only this pinned example is
+supported; unsupported encodings are rejected, not guessed.
+
+- Four requests concurrently; 140,000 bytes maximum per response.
+- 30-second timeout per request; cancellation terminates the worker and fetches.
+- One volume fetched/decoded at a time; at most three decoded 4 MiB volumes cached.
+- Around 2.1 MB per uncached volume; all 65 dynamics around 138 MB if visited.
+- No full 4D allocation, ZIP extraction, arbitrary URL input, local scan path,
+  server/proxy, uploads, new dependencies or persistent scan storage.
+- Failed requests/integrity/metadata leave the previous image unchanged.
+  Raw GitHub availability, rate limiting, secure-context/browser support and
+  local network policy can still prevent loading. Retry or download the original
+  for use with external DICOM software; no hidden alternate service is used.
+
+## Two distinct time axes
+
+Displayed elapsed seconds are parsed from DICOM `AcquisitionTime`, relative to
+the first volume (`074201.112484`). `AcquisitionNumber` identifies the volume;
+all 16 slices must have matching time and the expected acquisition number.
+P1 visit 1 has header elapsed time 0–304.752521 s, with intervals
+4.759982–4.762517 s. This is native header provenance, not fitted timing.
+
+The challenge guidelines specify a **nominal 4.8 s** sampling interval.
+The public generation code uses `dt = 4.8/60` minutes for its forward model:
+
+<https://github.com/OSIPI/TF6.2_DCE-DSC-MRI_Challenges/blob/21011076eea84f86e60e2b0ca99103e4c0041127/DRO_Production/main.py>
+
+Its plotting vector uses endpoint-inclusive `linspace(0, dt*N, N)`, which is
+another reason not to infer a quantitative time vector from a plotted axis.
+This viewer labels the clocks separately and performs no kinetic fitting.
+VFA acquisition clock times are not presented as DCE elapsed time.
+
+Dynamic header TR/TE/flip are 3.8 ms / 1.81 ms / 25°.
+VFA header TR/TE are 4.43 ms / 2.1 ms. The guideline's rounded dynamic TE
+is 1.8 ms; the UI retains the actual 1.81 ms header value.
+
+## Attribution
+
+The OSF project's official license metadata declares **CC BY 4.0**:
+
+<https://api.osf.io/v2/nodes/u7a6f/>
+<https://api.osf.io/v2/licenses/563c1cf88c5e4a3877f9e96a/>
+
+Kazerooni, A. F., Shalom, E., Ahmed, Z., van der Heijden, R., Zhao, M., Kim, H.,
+and Sourbron, S. (2021). OSIPI DCE Challenge.
+<https://doi.org/10.17605/OSF.IO/U7A6F>
+
+Underlying acquired anatomy: Barboriak, D. (2015), Data From RIDER Neuro MRI,
+The Cancer Imaging Archive.
+<https://doi.org/10.7937/K9/TCIA.2015.VOSN3HN1>
+
+Challenge guidelines and publication/citation policy:
+<https://osf.io/download/qagc3/>. Historical guidelines describe an embargo
+until publication; retain the challenge publication and repository citations
+when reusing data. The source project README describes its published
+supplementary data. The dashboard's MIT license does not relicense these images.
+
+Research use only, not for diagnosis.
+
+## Checks performed during implementation
+
+No application tests were authored, modified or run. No production build,
+publication, deployment or personal browser was used.
+
+- Official OSF metadata and bounded HTTP probes: exit 0. OSF ZIP HEAD ended at
+  HTTP 200; one-byte GET probes ended at HTTP 206. The intermediate redirect
+  responses lacked ACAO, so that chain was not chosen for browser fetch.
+- Official pinned raw DICOM GET probes: exit 0, HTTP 200 / ACAO `*`, both for
+  dynamic (133,132 bytes) and VFA (133,108 bytes) samples. Bytes matched the
+  corresponding original ZIP members. The localhost-origin VFA probe also
+  returned ACAO `*`; production-origin dynamic probe did likewise.
+- Official Git tree / original ZIP metadata inventory: exit 0 after using
+  the bounded study subtree. An initial whole-repository recursive GitHub API
+  request failed with HTTP 500 (exit 1). An initial VFA metadata lookup used an
+  incorrect filename (`1-001.dcm`, exit 1); inspecting the ZIP inventory established
+  the actual `1-01.dcm` convention used by the implementation.
+- Focused TypeScript compiler: exit 0:
+  `bunx tsc --noEmit --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom --skipLibCheck src/lib/imports/dce-catalog.ts src/lib/imports/dce-demo.ts src/lib/imports/dce-demo.worker.ts`
+- Direct `svelte/compiler` client compilation of
+  `src/routes/dce-example/+page.svelte` and `src/routes/+page.svelte`: exit 0,
+  zero warnings after removing an unsupported explicit canvas role.
+- Focused Prettier formatting and `git diff --check`: exit 0.
+- Temporary Vite preview: route and worker-module HTTP probes both returned 200
+  (exit 0). The preview process later ended at its 120-second tool timeout
+  (exit 143); no service remains intentionally running.
+
+The checks above preceded a separately requested screenshot session on
+2026-12-02. In isolated headless Playwright, the public-source images loaded
+and were captured at dynamic timepoint 21 (95.235 s) and VFA 20°, both on
+native slice 8, using display window 0–300. The PNGs were visually inspected;
+the only console error was an unrelated favicon 404. Those presentation
+captures are not distributed with the source, and no application tests were
+authored or run. This observation does not establish all-timepoint, all-angle,
+mobile or general DICOM support.
+
+Modern Web Guidance informed credential-free, integrity-checked fetches and
+avoiding unsafe DOM sinks.
