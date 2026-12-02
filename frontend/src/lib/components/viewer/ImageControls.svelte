@@ -152,11 +152,6 @@
 				>
 			</div>
 		</div>
-		<p class="mt-2 text-[11px] text-muted-foreground">
-			Data-derived MRI windows · scaled a.u., not HU. {linked
-				? 'Linked displays'
-				: 'Active display only'}. Regions use current slice 2–98%; analysis ROIs stay unchanged.
-		</p>
 		{#if feedback}<p class="mt-1 text-[11px] text-muted-foreground" role="status">
 				{feedback}
 			</p>{/if}
