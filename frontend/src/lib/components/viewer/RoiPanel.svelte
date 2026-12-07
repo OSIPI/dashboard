@@ -101,13 +101,22 @@
 	}
 	function exportMean() {
 		if (!current?.indices.length) return;
-		const rows = ['volume,b_s_per_mm2,roi_voxels,mean_signal_au'];
+		const axis = dataset.viewerAxis;
+		const column =
+			axis?.kind === 'time'
+				? 'elapsed_time_s'
+				: axis?.kind === 'flip'
+					? 'flip_angle_deg'
+					: 'b_s_per_mm2';
+		const rows = [`volume,${column},roi_voxels,mean_signal_au`];
 		volumes.forEach((v, i) => {
+			const coordinate = axis ? axis.values[i] : dataset.bValues[i];
+			if (!v || coordinate == null) return;
 			let mean = 0;
 			current.indices.forEach(
 				(index, n) => (mean += (v[index] * dataset.slope + dataset.intercept - mean) / (n + 1))
 			);
-			rows.push(`${i + 1},${dataset.bValues[i]},${current.indices.length},${mean}`);
+			rows.push(`${i + 1},${coordinate},${current.indices.length},${mean}`);
 		});
 		download(new Blob([rows.join('\r\n')], { type: 'text/csv' }), 'roi-mean-signal.csv');
 	}

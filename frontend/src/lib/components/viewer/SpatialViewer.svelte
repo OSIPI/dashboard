@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { acquisitionLabel, acquisitionName } from '$lib/viewer-axis';
 	import { onMount } from 'svelte';
 	import type { Dataset } from '$lib/ivim';
 	import type { Display } from '$lib/workspace';
@@ -80,7 +81,7 @@
 	<div
 		class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-white/15 px-3 py-1 text-xs"
 	>
-		<span>Volume {active + 1} · b={dataset.bValues[active]}</span>
+		<span>{acquisitionName(dataset)} {active + 1} · {acquisitionLabel(dataset, active)}</span>
 		<span class="text-[#a5a5a5]">RAS+ · nearest-neighbour</span>
 	</div>
 	<nav class="flex shrink-0 border-b border-white/15 min-[900px]:hidden" aria-label="Spatial views">

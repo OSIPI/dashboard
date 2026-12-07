@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { acquisitionLabel, acquisitionName } from '$lib/viewer-axis';
 	import BookmarkIcon from '~icons/lucide/bookmark';
 	import ChevronDownIcon from '~icons/lucide/chevron-down';
 	import ChevronRightIcon from '~icons/lucide/chevron-right';
@@ -48,7 +49,9 @@
 		class="input mt-1 w-full resize-y px-2 py-2 text-xs"
 		rows="2"
 		maxlength="240"
-		placeholder="e.g. Compare low-b signal decay"
+		placeholder={dataset.viewerAxis
+			? 'e.g. Inspect this voxel across acquisitions'
+			: 'e.g. Compare low-b signal decay'}
 		bind:value={note}
 	></textarea>
 	<button
@@ -75,7 +78,8 @@
 				>
 				<button class="w-full text-left text-xs hover:text-primary" onclick={() => onrestore(view)}
 					><span class="font-semibold"
-						>Vol {view.b + 1} · b {dataset.bValues[view.b]} · Slice {view.z + 1} · ({view.x}, {view.y})</span
+						>{dataset.viewerAxis ? acquisitionName(dataset) : 'Vol'}
+						{view.b + 1} · {acquisitionLabel(dataset, view.b)} · Slice {view.z + 1} · ({view.x}, {view.y})</span
 					><span class="mt-1 block break-words text-muted-foreground"
 						>{view.note || 'Saved voxel'}</span
 					><span class="mt-1 block text-xs text-primary">Restore selection</span></button

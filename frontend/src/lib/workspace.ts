@@ -1,6 +1,7 @@
 import { parseBookmarks, type Bookmark, type Dataset, type VoxelVolume } from './ivim';
 import { predictIvim } from './analysis';
 import type { DisplayTransform } from './display-coordinates';
+import { acquisitionAxisLabel, acquisitionAxisMax, acquisitionUnit } from './viewer-axis';
 
 export const minimumWindow = (dataset: Dataset) =>
 	Math.min(1, 10 ** (Math.floor(Math.log10(dataset.signalRange[1] - dataset.signalRange[0])) - 2));
@@ -225,14 +226,18 @@ export function chartSvg(
 	interactive = false,
 	xRange?: [number, number]
 ): string {
-	const fits = fit ? (Array.isArray(fit) ? fit : [fit]) : [];
+	const dce = dataset.viewerAxis;
+	const fits = !dce && fit ? (Array.isArray(fit) ? fit : [fit]) : [];
 	const foreground = dark ? '#ddd' : '#242424';
 	const background = dark ? '#171717' : '#fff';
 	const muted = dark ? '#a3a3a3' : '#666';
 	const colors = dark
 		? ['#ed746b', '#b1c4df', '#d3bd91', '#b3c6ac', '#c7b1ce']
 		: ['#ad4942', '#365e8b', '#806019', '#46623b', '#785086'];
-	const maxB = Math.max(1, ...dataset.bValues);
+	const axisValues = dce?.values ?? dataset.bValues;
+	const axisLabel = acquisitionAxisLabel(dataset);
+	const unit = acquisitionUnit(dataset);
+	const maxB = acquisitionAxisMax(dataset);
 	const [startB, endB] =
 		xRange &&
 		Number.isFinite(xRange[0]) &&
@@ -242,9 +247,11 @@ export function chartSvg(
 		xRange[1] <= maxB
 			? xRange
 			: [0, maxB];
-	const inRange = (b: number) => b >= startB && b <= endB;
+	const inRange = (b: number | null): b is number => b !== null && b >= startB && b <= endB;
 	const all = [
-		...series.flatMap((s) => s.values.filter((_, i) => inRange(dataset.bValues[i]))),
+		...series.flatMap((s) =>
+			s.values.filter((v, i) => Number.isFinite(v) && inRange(axisValues[i]))
+		),
 		...fits.flatMap((curve) =>
 			Array.from({ length: 161 }, (_, i) =>
 				predictIvim(startB + (i / 160) * (endB - startB), curve.parameters)
@@ -291,22 +298,23 @@ export function chartSvg(
 		body += `<line x1="90" x2="740" y1="${py(tick)}" y2="${py(tick)}" stroke="${foreground}" opacity="0.12"/><text x="80" y="${py(tick) + 4}" text-anchor="end" fill="${muted}">${tickFormat.format(tick)}</text>`;
 	for (const tick of [0, 0.25, 0.5, 0.75, 1].map((fraction) => startB + fraction * (endB - startB)))
 		body += `<text x="${px(tick)}" y="379" text-anchor="middle" fill="${muted}">${Number(tick.toFixed(2))}</text>`;
-	body += `<text x="415" y="402" text-anchor="middle" fill="${muted}">b-value (s/mm²)</text>`;
+	body += `<text x="415" y="402" text-anchor="middle" fill="${muted}">${escape(axisLabel)}</text>`;
 	if (interactive) {
 		const overviewX = 90 + (startB / maxB) * 650;
 		const overviewWidth = ((endB - startB) / maxB) * 650;
-		body += `<g aria-hidden="true"><rect x="90" y="414" width="650" height="6" rx="3" fill="${foreground}" opacity="0.15"/><rect x="${overviewX}" y="413" width="${overviewWidth}" height="8" rx="4" fill="${colors[0]}" opacity="${startB === 0 && endB === maxB ? '0.4' : '0.85'}"/><path d="M${overviewX},409v16 M${overviewX + overviewWidth},409v16" stroke="${colors[0]}" stroke-width="3" stroke-linecap="round"/></g><rect x="${overviewX}" y="394" width="${overviewWidth}" height="42" fill="transparent" data-chart-range="move" tabindex="0" role="slider" aria-label="Move zoom range" aria-valuemin="0" aria-valuemax="${maxB}" aria-valuenow="${startB}" aria-valuetext="${startB.toFixed(1)} to ${endB.toFixed(1)} s/mm²" style="cursor:grab;touch-action:none"/><rect x="${overviewX - 22}" y="394" width="44" height="42" fill="transparent" data-chart-range="start" tabindex="0" role="slider" aria-label="Start of zoom range" aria-valuemin="0" aria-valuemax="${endB}" aria-valuenow="${startB}" aria-valuetext="${startB.toFixed(1)} s/mm²" style="cursor:ew-resize;touch-action:none"/><rect x="${overviewX + overviewWidth - 22}" y="394" width="44" height="42" fill="transparent" data-chart-range="end" tabindex="0" role="slider" aria-label="End of zoom range" aria-valuemin="${startB}" aria-valuemax="${maxB}" aria-valuenow="${endB}" aria-valuetext="${endB.toFixed(1)} s/mm²" style="cursor:ew-resize;touch-action:none"/><rect x="90" y="85" width="650" height="270" fill="transparent" style="cursor:zoom-in" aria-hidden="true"/>`;
+		body += `<g aria-hidden="true"><rect x="90" y="414" width="650" height="6" rx="3" fill="${foreground}" opacity="0.15"/><rect x="${overviewX}" y="413" width="${overviewWidth}" height="8" rx="4" fill="${colors[0]}" opacity="${startB === 0 && endB === maxB ? '0.4' : '0.85'}"/><path d="M${overviewX},409v16 M${overviewX + overviewWidth},409v16" stroke="${colors[0]}" stroke-width="3" stroke-linecap="round"/></g><rect x="${overviewX}" y="394" width="${overviewWidth}" height="42" fill="transparent" data-chart-range="move" tabindex="0" role="slider" aria-label="Move zoom range" aria-valuemin="0" aria-valuemax="${maxB}" aria-valuenow="${startB}" aria-valuetext="${startB.toFixed(1)} to ${endB.toFixed(1)} ${unit}" style="cursor:grab;touch-action:none"/><rect x="${overviewX - 22}" y="394" width="44" height="42" fill="transparent" data-chart-range="start" tabindex="0" role="slider" aria-label="Start of zoom range" aria-valuemin="0" aria-valuemax="${endB}" aria-valuenow="${startB}" aria-valuetext="${startB.toFixed(1)} ${unit}" style="cursor:ew-resize;touch-action:none"/><rect x="${overviewX + overviewWidth - 22}" y="394" width="44" height="42" fill="transparent" data-chart-range="end" tabindex="0" role="slider" aria-label="End of zoom range" aria-valuemin="${startB}" aria-valuemax="${maxB}" aria-valuenow="${endB}" aria-valuetext="${endB.toFixed(1)} ${unit}" style="cursor:ew-resize;touch-action:none"/><rect x="90" y="85" width="650" height="270" fill="transparent" style="cursor:zoom-in" aria-hidden="true"/>`;
 	}
 	const pointsStart = body.length;
 	let curveHit = '';
 	series.forEach((s, si) => {
 		const color = colors[si % colors.length];
 		s.values.forEach((value, vi) => {
-			if (!inRange(dataset.bValues[vi])) return;
-			const cx = px(dataset.bValues[vi]);
+			const coordinate = axisValues[vi];
+			if (!Number.isFinite(value) || !inRange(coordinate)) return;
+			const cx = px(coordinate);
 			const cy = py(value);
 			const r = vi === selected ? 6 : 3.5;
-			body += `<g fill="${vi === selected ? background : color}" stroke="${color}" stroke-width="${vi === selected ? 2.5 : 1.5}"${interactive ? ` data-chart-point data-series="${si}" data-volume="${vi}" tabindex="0" role="button" aria-label="${escape(`${s.label}, volume ${vi + 1}, b ${dataset.bValues[vi]} s/mm², signal ${value} a.u. Select volume`)}" style="cursor:pointer"` : ''}><title>${escape(s.label)} · volume ${vi + 1} · b=${dataset.bValues[vi]} · ${value} a.u.</title>${si % 2 ? `<rect x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}"/>` : `<circle cx="${cx}" cy="${cy}" r="${r}"/>`}${interactive ? `<circle cx="${cx}" cy="${cy}" r="12" fill="transparent" stroke="none"/><circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="${color}" stroke-width="2" class="chart-focus-ring"/>` : ''}</g>`;
+			body += `<g fill="${vi === selected ? background : color}" stroke="${color}" stroke-width="${vi === selected ? 2.5 : 1.5}"${interactive ? ` data-chart-point data-series="${si}" data-volume="${vi}" tabindex="0" role="button" aria-label="${escape(`${s.label}, volume ${vi + 1}, ${axisLabel} ${axisValues[vi]}, signal ${value} a.u. Select volume`)}" style="cursor:pointer"` : ''}><title>${escape(s.label)} · volume ${vi + 1} · ${axisLabel}=${axisValues[vi]} · ${value} a.u.</title>${si % 2 ? `<rect x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}"/>` : `<circle cx="${cx}" cy="${cy}" r="${r}"/>`}${interactive ? `<circle cx="${cx}" cy="${cy}" r="12" fill="transparent" stroke="none"/><circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="${color}" stroke-width="2" class="chart-focus-ring"/>` : ''}</g>`;
 		});
 		body += `<text x="${legendPositions[si].x}" y="${legendPositions[si].y}" fill="${color}">${si % 2 ? '■' : '●'} ${escape(labels[si])}</text>`;
 	});
@@ -372,11 +380,16 @@ export function voxelCsv(
 	z: number
 ): string {
 	const cell = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
+	const dce = dataset.viewerAxis;
 	return [
-		'dataset_id,sha256,x,y,z,volume,b_s_per_mm2,signal_au',
-		...values.map((s, i) =>
-			[dataset.id, dataset.sha256, x, y, z, i + 1, dataset.bValues[i], s].map(cell).join(',')
-		)
+		dce
+			? `dataset_id,sha256,x,y,z,volume,${dce.kind === 'time' ? 'elapsed_time_s' : 'flip_angle_deg'},signal_au`
+			: 'dataset_id,sha256,x,y,z,volume,b_s_per_mm2,signal_au',
+		...values.flatMap((s, i) => {
+			const axis = dce ? dce.values[i] : dataset.bValues[i];
+			if (!Number.isFinite(s) || !Number.isFinite(axis)) return [];
+			return [[dataset.id, dataset.sha256, x, y, z, i + 1, axis, s].map(cell).join(',')];
+		})
 	].join('\r\n');
 }
 

@@ -38,10 +38,10 @@ Downloads, extraction and local verification outputs stay in gitignored `data/`.
 
 ## DCE Challenge References
 
-The public `/dce-example` route now opens synthetic P1 visit 1 DCE and VFA
+The public reference in the dataset library opens synthetic P1 visit 1 DCE and VFA
 images directly from a pinned official OSIPI GitHub source, with per-volume
-integrity checks. It is independent of the IVIM viewer and does not use any
-local archives below. See [the DCE example guide](../../docs/dce-example.md)
+integrity checks. It shares the workspace layout with IVIM, but does not use
+the IVIM loader or any local archives below. See [the DCE example guide](../../docs/dce-example.md)
 for transport restrictions, attribution, timing provenance and viewing-only
 limits. The OSF links below download original resources, not in-app imports.
 

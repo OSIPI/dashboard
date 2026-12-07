@@ -9,6 +9,7 @@
 	let {
 		dataset,
 		context,
+		acquisitionReady = true,
 		enabled,
 		slice,
 		active,
@@ -17,6 +18,7 @@
 	}: {
 		dataset: Dataset;
 		context: string;
+		acquisitionReady?: boolean;
 		enabled: boolean;
 		slice: number;
 		active: number;
@@ -29,6 +31,15 @@
 	const id = $props.id();
 	const count = $derived(dataset.dimensions[axis === 'slice' ? 2 : 3]);
 	const frame = $derived(axis === 'slice' ? slice : active);
+	const playable = $derived(axis === 'slice' || acquisitionReady);
+	const datasetId = $derived(dataset.id);
+	const acquisition = $derived(
+		dataset.viewerAxis?.kind === 'time'
+			? 'Timepoint'
+			: dataset.viewerAxis?.kind === 'flip'
+				? 'Flip angle'
+				: 'Acquisition'
+	);
 
 	function advance(direction: number) {
 		const next = (frame + direction + count) % count;
@@ -41,13 +52,13 @@
 	}
 	// Never carry playback across a scan, technique, or hidden viewer transition.
 	$effect(() => {
-		void dataset;
+		void datasetId;
 		void context;
 		void enabled;
 		playing = false;
 	});
 	$effect(() => {
-		if (!playing || !enabled || count < 2) return;
+		if (!playing || !enabled || count < 2 || !playable) return;
 		const delay = 1000 / fps;
 		let cancelled = false;
 		let timer: ReturnType<typeof setTimeout>;
@@ -85,7 +96,7 @@
 				aria-describedby="{id}-help"
 			>
 				<option value="slice">Slice</option>
-				<option value="acquisition">Acquisition</option>
+				<option value="acquisition">{acquisition}</option>
 			</select>
 		</label>
 		<div class="flex items-center gap-0.5">
@@ -100,7 +111,7 @@
 				class="button button-ghost h-8 w-8 p-0 max-[899px]:size-11"
 				aria-label={playing ? 'Pause cine' : 'Play cine'}
 				aria-pressed={playing}
-				disabled={count < 2 || !enabled}
+				disabled={count < 2 || !enabled || !playable}
 				onclick={() => (playing = !playing)}
 				>{#if playing}<PauseIcon class="size-4" />{:else}<PlayIcon class="size-4" />{/if}</button
 			>
@@ -126,10 +137,14 @@
 	</div>
 	<p id="{id}-help" class="text-[10px] leading-4 text-muted-foreground">
 		<span class="font-medium text-foreground tabular-nums"
-			>{axis === 'slice' ? 'Slice' : 'Acquisition'} {frame + 1}/{count}</span
+			>{axis === 'slice' ? 'Slice' : acquisition} {frame + 1}/{count}</span
 		>
-		· Loops · {axis === 'slice'
-			? 'Shared native slice'
-			: 'Original volume order, including repeats'} · Not a time axis
+		· {axis === 'slice'
+			? 'Loops · Shared native slice · Not a time axis'
+			: !playable
+				? 'Load the full series to play; stepping loads individual images'
+				: dataset.viewerAxis?.kind === 'time'
+					? 'Loops · Fixed playback speed, not acquisition timing'
+					: 'Loops · Original volume order · Not a time axis'}
 	</p>
 </div>

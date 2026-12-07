@@ -118,10 +118,9 @@
 	<p class="text-xs text-muted-foreground">
 		{#if client.engine === 'browser'}
 			Fits this scan's acquired signals in a Python browser worker. No Docker or scan uploads. First
-			fit downloads Python, NumPy and OSIPY from public CDNs. Up to {client.maxVoxels.toLocaleString()}
-			voxels per run.
-		{:else}Fits with OSIPY through your loopback REST API. Use local Python for larger ROI and
-			whole-scan runs.{/if}
+			fit downloads Python, NumPy and OSIPY from public CDNs. Large runs may take longer and use
+			more memory.
+		{:else}Fits with OSIPY through your loopback REST API.{/if}
 	</p>
 	{#if !client.catalog}<p class="text-xs text-muted-foreground">
 			Open Local analysis at the top right to connect before fitting.

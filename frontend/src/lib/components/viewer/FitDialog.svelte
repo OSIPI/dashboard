@@ -48,14 +48,7 @@
 	);
 	const ready = $derived(dataset.bValues.includes(0) && new Set(dataset.bValues).size >= 4);
 	const model = $derived(client.catalog?.models.find((item) => item.id === method));
-	const scopeCount = $derived(
-		scope === 'voxel'
-			? 1
-			: scope === 'roi'
-				? roiIndices.length
-				: dataset.dimensions.slice(0, 3).reduce((a, b) => a * b, 1)
-	);
-	const scopeTooLarge = $derived(scopeCount > client.maxVoxels);
+	const datasetVoxelCount = $derived(dataset.dimensions.slice(0, 3).reduce((a, b) => a * b, 1));
 	$effect(() => {
 		const selection = `${client.engine}:${client.catalog?.osipyVersion}:${method}:${strategy}`;
 		if (client.catalog && model && configuredSelection !== selection) {
@@ -102,7 +95,6 @@
 			!ready ||
 			client.busy ||
 			runningJob ||
-			scopeTooLarge ||
 			(scope === 'roi' && !roiIndices.length)
 		)
 			return;
@@ -239,7 +231,7 @@
 				<fieldset class="border-t pt-4" disabled={client.busy || !!runningJob}>
 					<legend class="text-sm font-medium">Fit scope</legend>
 					<div class="mt-3 grid gap-2 sm:grid-cols-3">
-						{#each [{ value: 'voxel', title: 'Selected voxel', detail: 'Current image position' }, { value: 'roi', title: 'ROI · voxelwise', detail: `${roiIndices.length} selected voxels` }, { value: 'dataset', title: 'Whole dataset', detail: 'Entire 3D scan' }] as option (option.value)}
+						{#each [{ value: 'voxel', title: 'Selected voxel', detail: 'Current image position' }, { value: 'roi', title: 'ROI · voxelwise', detail: `${roiIndices.length.toLocaleString()} selected voxels` }, { value: 'dataset', title: 'Whole dataset', detail: `${datasetVoxelCount.toLocaleString()} voxels in the 3D scan` }] as option (option.value)}
 							<label
 								class="flex min-h-24 cursor-pointer flex-col justify-between gap-3 rounded-xl border-2 p-3 text-sm transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring {scope ===
 								option.value
@@ -276,9 +268,10 @@
 					{#if !ready}<p class="mt-2 text-sm text-destructive">
 							Fitting needs b=0 and at least four distinct b-values.
 						</p>{/if}
-					{#if scopeTooLarge}<p class="mt-2 text-sm text-destructive" role="status">
-							This selection has {scopeCount.toLocaleString()} voxels. Browser mode supports up to {client.maxVoxels.toLocaleString()}
-							per run. Choose a smaller ROI or switch to Local Python.
+					{#if scope === 'dataset' && client.engine === 'browser'}<p
+							class="mt-2 text-sm text-muted-foreground"
+						>
+							Whole-scan fitting runs locally in this tab. You can cancel the run at any time.
 						</p>{/if}
 				</fieldset>
 				<div class="flex flex-wrap justify-end gap-2 border-t pt-4">
@@ -288,7 +281,6 @@
 						type="submit"
 						disabled={client.busy ||
 							!!runningJob ||
-							scopeTooLarge ||
 							!ready ||
 							(scope === 'roi' && !roiIndices.length)}>Run fitting</button
 					>
@@ -307,7 +299,7 @@
 				{client.catalog?.models.find((item) => item.id === result.report.model)?.label ??
 					result.report.model} · {result.report.fitter}
 			</p>
-			<AnalysisResults {client} {result} {dataset} {x} {y} {slice} />
+			<AnalysisResults {client} {result} {dataset} {volumes} {x} {y} {slice} />
 		{/if}
 	</div>
 </dialog>

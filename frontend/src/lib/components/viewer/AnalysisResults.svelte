@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Dataset } from '$lib/ivim';
+	import type { Dataset, VoxelVolume } from '$lib/ivim';
 	import { voxelIndex } from '$lib/ivim';
 	import type { FitResult } from '$lib/analysis';
 	import type { AnalysisClient } from '$lib/analysis-client.svelte';
@@ -9,6 +9,7 @@
 		client,
 		result,
 		dataset,
+		volumes,
 		x,
 		y,
 		slice
@@ -16,6 +17,7 @@
 		client: AnalysisClient;
 		result: FitResult;
 		dataset: Dataset;
+		volumes: VoxelVolume[];
 		x: number;
 		y: number;
 		slice: number;
@@ -32,7 +34,7 @@
 			? ''
 			: 'Saved maps are available; per-voxel run detail is not retained in this session.';
 		if (!job) return;
-		void client.voxel(job, x, y, slice).then(
+		void client.voxel(job, x, y, slice, { dataset, volumes }).then(
 			(value) => {
 				if (current) voxel = value;
 			},

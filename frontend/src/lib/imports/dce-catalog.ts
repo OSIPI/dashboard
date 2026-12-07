@@ -5,6 +5,8 @@ export const DCE_SOURCE =
 	`https://raw.githubusercontent.com/OSIPI/TF6.2_DCE-DSC-MRI_Challenges/${DCE_COMMIT}/` +
 	'ChallengeDICOMData/Synthetic_Data/Synthetic_P1/Visit1/21-03-1904-BRAINRESEARCH-24118/';
 export const DCE_ORIGINAL = 'https://osf.io/download/stmua/';
+export const DCE_REFERENCE_ID = 'synthetic-dce-p1';
+export const DCE_REFERENCE_QUERY = `?reference=${DCE_REFERENCE_ID}`;
 export const DCE_HASHES = [
 	'b77451423966b2a079431c8d82c5872f4ac3f95efde5233bb9434797e48a8b67',
 	'cdfe4d5893d6fe69071e9602b2338712a0abc5654d963d5615d0e6dacc04ea1f',

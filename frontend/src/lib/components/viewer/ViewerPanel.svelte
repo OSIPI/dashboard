@@ -60,6 +60,7 @@
 		onslice,
 		onvolume,
 		cineContext = '',
+		acquisitionReady = true,
 		onreset
 	}: {
 		dataset: Dataset;
@@ -93,6 +94,7 @@
 		onslice?: (index: number) => void;
 		onvolume?: (index: number) => void;
 		cineContext?: string;
+		acquisitionReady?: boolean;
 		onreset: () => void;
 	} = $props();
 	const input = persistedPreference(
@@ -492,6 +494,7 @@
 				<CineControls
 					{dataset}
 					context={cineContext}
+					{acquisitionReady}
 					enabled={windowWidth >= 900 || (panel === 'Image' && cineOpen)}
 					{slice}
 					{active}

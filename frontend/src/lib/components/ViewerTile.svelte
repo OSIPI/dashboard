@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { acquisitionLabel, acquisitionName } from '$lib/viewer-axis';
 	import IvimImage from './IvimImage.svelte';
 	import PixelInspection from './viewer/PixelInspection.svelte';
 	import {
@@ -333,7 +334,10 @@
 		: scrollable && tool === 'inspect' && !slicing
 			? 'cursor-crosshair touch-pan-y'
 			: 'cursor-crosshair touch-none'}"
-	aria-label="Volume {index + 1}, b {dataset.bValues[index]}, slice {slice + 1}. {panning
+	aria-label="{acquisitionName(dataset)} {index + 1}, {acquisitionLabel(
+		dataset,
+		index
+	)}, slice {slice + 1}. {panning
 		? 'Drag or arrow keys to pan'
 		: slicing
 			? 'Drag to step slices; arrow keys select voxel'
@@ -464,7 +468,8 @@
 	{/if}
 	<span
 		class="pointer-events-none absolute top-1.5 right-2 left-2 text-left font-mono text-xs leading-normal [text-shadow:0_1px_3px_#000]"
-		>Vol {index + 1} · b {dataset.bValues[index]} s/mm²</span
+		>{dataset.viewerAxis ? acquisitionName(dataset) : 'Vol'}
+		{index + 1} · {acquisitionLabel(dataset, index)}</span
 	>
 	<PixelInspection
 		{dataset}

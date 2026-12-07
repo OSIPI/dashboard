@@ -1,8 +1,11 @@
 # Public synthetic DCE example
 
-The local dataset library links to `/dce-example` (`/dashboard/dce-example` on
-Pages). This is an independent, viewing-only example: it does not change IVIM,
-the general local-file importer, analysis catalogs, or fitting APIs.
+The dataset library lists the public DCE reference and links to
+`/viewer?reference=synthetic-dce-p1` (`/dashboard/viewer?reference=synthetic-dce-p1`
+on Pages). The DCE tab uses the same series browser, image viewer, cine,
+voxel signal chart, ROI tools and saved-voxel inspector as IVIM. It does not import scans into the local library or
+change IVIM, the general local-file importer, or fitting APIs. The original ZIP
+can be downloaded from OSF from either the library or the viewer.
 
 ## What opens
 
@@ -17,7 +20,9 @@ viewer intentionally does not load them.
   registration, interpolation, normalization, smoothing, or fitted maps.
 - Native unsigned 12-bit samples in 16-bit explicit-VR little-endian DICOM;
   DICOM stored-bit decoding and declared linear scaling are applied.
-- Slice and timepoint navigation, grayscale display window, sequence metadata.
+- Slice and acquisition navigation, multiview, windowing, voxel and ROI measurements,
+  and session-only saved voxels. Plots and CSVs use header elapsed seconds for the
+  dynamic series and degrees for VFA, and omit acquisitions that are not loaded.
 - VFA is input inspection/QA, **not T1 estimation**. No B1 map was identified.
   No T1/B1 correction, AIF fitting, Ktrans, or other parameter maps are produced.
   Supplied challenge R10/AIF are reference inputs, not computed viewer results.
@@ -64,14 +69,21 @@ supported; unsupported encodings are rejected, not guessed.
 
 - Four requests concurrently; 140,000 bytes maximum per response.
 - 30-second timeout per request; cancellation terminates the worker and fetches.
-- One volume fetched/decoded at a time; at most three decoded 4 MiB volumes cached.
-- Around 2.1 MB per uncached volume; all 65 dynamics around 138 MB if visited.
-- No full 4D allocation, ZIP extraction, arbitrary URL input, local scan path,
+- One volume is fetched and verified at a time, around 2.1 MB per volume.
+  The first opens automatically; thumbnails and step controls fetch others on demand.
+  **Load full series** opts into the remaining transfer for the complete plot and
+  acquisition cine (about 138 MB total for dynamics). Slice cine needs only one volume.
+- Decoded 4 MiB volumes are kept only for the open series (up to 260 MiB for
+  dynamics or 24 MiB for VFA). Switching series releases the old image buffers;
+  ROIs and saved voxels stay scoped to their series for the current viewer session.
+- No up-front contiguous 4D allocation, ZIP extraction, arbitrary URL input, local scan path,
   server/proxy, uploads, new dependencies or persistent scan storage.
 - Failed requests/integrity/metadata leave the previous image unchanged.
   Raw GitHub availability, rate limiting, secure-context/browser support and
   local network policy can still prevent loading. Retry or download the original
   for use with external DICOM software; no hidden alternate service is used.
+- DCE CSV and SVG export identities use the SHA-256 of the concatenated ordered
+  per-volume source hashes; each volume is still verified independently.
 
 ## Two distinct time axes
 

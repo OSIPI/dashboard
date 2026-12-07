@@ -10,6 +10,12 @@
 	import { chartSvg, download, voxelCsv } from '$lib/workspace';
 	import type { SignalSeries } from '$lib/workspace';
 	import { predictIvim, type FitResult } from '$lib/analysis';
+	import {
+		acquisitionAxisLabel,
+		acquisitionAxisMax,
+		acquisitionLabel,
+		acquisitionName
+	} from '$lib/viewer-axis';
 	let {
 		dataset,
 		volumes,
@@ -64,12 +70,14 @@
 		pointerId: number;
 	} | null = null;
 	let suppressClick = false;
-	const fullB = $derived(Math.max(1, ...dataset.bValues));
+	const dce = $derived(!!dataset.viewerAxis);
+	const axisLabel = $derived(acquisitionAxisLabel(dataset));
+	const fullB = $derived(acquisitionAxisMax(dataset));
 	const domain = $derived(zoom ?? ([0, fullB] as [number, number]));
 	const rangeLabel = $derived(
 		zoom
-			? `b ${Number(zoom[0].toFixed(1))}–${Number(zoom[1].toFixed(1))} of 0–${fullB} s/mm²`
-			: `Full b-range · 0–${fullB} s/mm²`
+			? `${axisLabel} ${Number(zoom[0].toFixed(1))}–${Number(zoom[1].toFixed(1))} of 0–${fullB}`
+			: `Full ${axisLabel} range · 0–${fullB}`
 	);
 	let zoomDataset = dataset.sha256;
 	$effect(() => {
@@ -134,8 +142,8 @@
 		return true;
 	}
 	const samples = (vx: number, vy: number, vz: number) =>
-		volumes.map(
-			(v) => v[voxelIndex(vx, vy, vz, dataset.dimensions)] * dataset.slope + dataset.intercept
+		Array.from(volumes, (v) =>
+			v ? v[voxelIndex(vx, vy, vz, dataset.dimensions)] * dataset.slope + dataset.intercept : NaN
 		);
 	const signals = $derived(samples(x, y, slice));
 	const series = $derived([
@@ -153,7 +161,8 @@
 		fit?.report.model === 'simplified' ? ['S0', 'D', 'f'] : ['S0', 'D', 'D*', 'f']
 	);
 	const fitted = $derived(
-		fit &&
+		!dce &&
+			fit &&
 			(fit.report.model !== 'simplified' ||
 				(typeof fit.report.provenance?.model_cutoff === 'number' &&
 					Number.isFinite(fit.report.provenance.model_cutoff))) &&
@@ -340,10 +349,12 @@
 	}
 	const repeats = $derived.by(() => {
 		if (!hovered) return { position: 0, count: 0 };
-		const bValue = dataset.bValues[hovered.volume];
+		const bValue = (dataset.viewerAxis?.values ?? dataset.bValues)[hovered.volume];
 		return {
-			position: dataset.bValues.slice(0, hovered.volume + 1).filter((b) => b === bValue).length,
-			count: dataset.bValues.filter((b) => b === bValue).length
+			position: (dataset.viewerAxis?.values ?? dataset.bValues)
+				.slice(0, hovered.volume + 1)
+				.filter((b) => b === bValue).length,
+			count: (dataset.viewerAxis?.values ?? dataset.bValues).filter((b) => b === bValue).length
 		};
 	});
 	onMount(() => {
@@ -467,9 +478,10 @@
 				? 'flex'
 				: 'hidden'}"
 		>
-			{signals[active].toFixed(1)} a.u.
+			{Number.isFinite(signals[active]) ? `${signals[active].toFixed(1)} a.u.` : 'Unavailable'}
 			<span class="text-xs font-normal text-muted-foreground"
-				>Vol {active + 1} · b {dataset.bValues[active]} s/mm²</span
+				>{dce ? acquisitionName(dataset) : 'Vol'}
+				{active + 1} · {acquisitionLabel(dataset, active)}</span
 			>
 		</p>
 	</div>
@@ -490,17 +502,18 @@
 					? fitted.valid
 						? 'Fitted curve shown'
 						: 'Flagged fit · inspect quality'
-					: 'No fit yet'}</span
+					: dce
+						? 'DCE viewing · fitting unavailable'
+						: 'No fit yet'}</span
 			>
-			<span aria-hidden="true">·</span>
-			<a
-				class="underline underline-offset-2"
-				href="#ivim-analysis"
-				onclick={(event) => {
-					event.preventDefault();
-					onanalysis();
-				}}>{fitted ? 'IVIM analysis' : 'Run in IVIM analysis'}</a
-			>
+			{#if !dce}<span aria-hidden="true">·</span><a
+					class="underline underline-offset-2"
+					href="#ivim-analysis"
+					onclick={(event) => {
+						event.preventDefault();
+						onanalysis();
+					}}>{fitted ? 'IVIM analysis' : 'Run in IVIM analysis'}</a
+				>{/if}
 		</p>
 	</div>
 </section>
@@ -563,7 +576,7 @@
 					class="button button-outline text-xs"
 					onclick={() => setZoom(null)}>Reset zoom</button
 				>{/if}
-			{#if fullB > 100}<button
+			{#if !dce && fullB > 100}<button
 					type="button"
 					class="button button-outline text-xs aria-pressed:border-selection aria-pressed:text-selection"
 					aria-pressed={zoom?.[0] === 0 && zoom?.[1] === 100}
@@ -671,9 +684,10 @@
 						>
 							<p class="font-semibold text-selection">{series[hovered.series].label}</p>
 							<p class="mt-1 font-medium">
-								Volume {hovered.volume + 1}
+								{acquisitionName(dataset)}
+								{hovered.volume + 1}
 								<span class="text-muted-foreground"
-									>· b {dataset.bValues[hovered.volume]} s/mm²</span
+									>· {acquisitionLabel(dataset, hovered.volume)}</span
 								>
 							</p>
 							<p>
@@ -687,7 +701,7 @@
 										predictIvim(dataset.bValues[hovered.volume], fitted.parameters)
 									).toFixed(3)} a.u.
 								</p>{/if}
-							{#if repeats.count > 1}<p class="text-muted-foreground">
+							{#if !dce && repeats.count > 1}<p class="text-muted-foreground">
 									Repeat {repeats.position} of {repeats.count} at this b-value
 								</p>{/if}
 							<p class="mt-1 text-muted-foreground">Click / Enter to select volume</p>
@@ -723,21 +737,31 @@
 		<details class="border-t px-3 text-xs sm:px-4" bind:open={valuesOpen}>
 			<summary class="min-h-11 cursor-pointer py-3 font-medium"
 				><TableIcon class="mr-1 inline-block size-4 align-middle" aria-hidden="true" />Signal values
-				<span class="font-normal text-muted-foreground">· {signals.length} samples</span></summary
+				<span class="font-normal text-muted-foreground"
+					>· {signals.filter(Number.isFinite).length}{dce
+						? ` / ${signals.length} loaded`
+						: ' samples'}</span
+				></summary
 			>
 			<p class="mb-2 leading-relaxed text-muted-foreground">
-				Each point is one acquisition; the larger ring marks the selected volume. Repeated b-values
-				remain separate and may overlap. A line represents an actual model fit.
+				Each point is one acquisition; the larger ring marks the selected volume.
+				{dce
+					? 'Only loaded acquisitions are plotted and exported.'
+					: 'Repeated b-values remain separate and may overlap. A line represents an actual model fit.'}
 			</p>
 			<div class="max-h-64 overflow-auto">
 				<table class="w-full text-right">
 					<caption class="sr-only">Selected voxel values</caption><thead
-						><tr><th>Vol</th><th class="py-1 text-left">b (s/mm²)</th><th>Signal (a.u.)</th></tr
+						><tr
+							><th>Vol</th><th class="py-1 text-left">{dce ? axisLabel : 'b (s/mm²)'}</th><th
+								>Signal (a.u.)</th
+							></tr
 						></thead
 					><tbody
 						>{#each signals as value, i (i)}<tr class="border-t"
-								><td>{i + 1}</td><td class="py-1 text-left">{dataset.bValues[i]}</td><td>{value}</td
-								></tr
+								><td>{i + 1}</td><td class="py-1 text-left"
+									>{(dataset.viewerAxis?.values ?? dataset.bValues)[i] ?? 'Pending'}</td
+								><td>{Number.isFinite(value) ? value : 'Unavailable'}</td></tr
 							>{/each}</tbody
 					>
 				</table>
@@ -747,7 +771,7 @@
 			<p class="max-w-xl text-xs leading-relaxed text-muted-foreground">
 				Drag or scroll over the plot to zoom. Move the highlighted range to pan, or drag its ends to
 				resize it; arrow keys also adjust focused handles. Click a dot to select its acquisition.
-				Repeats stay separate; a curve appears only after a successful fit.
+				{#if !dce}Repeats stay separate; a curve appears only after a successful fit.{/if}
 			</p>
 		</div>
 	</div>

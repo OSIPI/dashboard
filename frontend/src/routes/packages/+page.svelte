@@ -6,6 +6,7 @@
 	import { IVIM_MODELS, IVIM_METHODS } from '$lib/browser-ivim';
 	import { collections, contributions } from '$lib/contributions';
 	import { dashboardTools, catalogRoadmap, progressSnapshotDate } from '$lib/catalog-progress';
+	import { DCE_REFERENCE_QUERY } from '$lib/imports/dce-catalog';
 	import {
 		capabilitySnapshotDate,
 		capabilitySource,
@@ -82,7 +83,7 @@
 	function toolHref(destination: (typeof dashboardTools)[number]['destination']): string {
 		if (destination === 'library') return resolve('/');
 		if (destination === 'viewer') return resolve('/viewer');
-		if (destination === 'dce-example') return resolve('/dce-example');
+		if (destination === 'dce-example') return resolve('/viewer') + DCE_REFERENCE_QUERY;
 		return `${resolve('/viewer')}?${new URLSearchParams({ panel: destination })}`;
 	}
 	function demoHref(registry: string, method: string): string {
@@ -404,9 +405,10 @@
 					three fit strategies, not five independent pipelines.
 				</p>
 				<p>
-					IVIM is available in the dashboard. DCE, DSC and ASL list Python library functionality
-					only. Recorded browser comparisons cover six synthetic single voxel IVIM fits, not full
-					volume performance.
+					The IVIM viewer offers browser fitting for a voxel, ROI or whole dataset without a
+					fixed fit-size cap. Runtime depends on the scan and device. Recorded comparisons cover
+					six synthetic single-voxel fits, not whole-scan performance. DCE, DSC and ASL methods
+					are library only; the public DCE example supports viewing, not fitting.
 				</p>
 				<p>
 					Registry and roadmap data are curated snapshots, not live engine/GitHub connections.

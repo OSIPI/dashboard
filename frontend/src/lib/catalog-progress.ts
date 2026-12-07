@@ -28,7 +28,7 @@ export const dashboardTools = [
 		id: 'dce-example',
 		label: 'Explore the synthetic DCE example',
 		description:
-			'View public OSIPI P1 visit 1 DICOM timepoints and six VFA inputs with checksum validation and timing provenance. Example viewing only; no DCE fitting or T1/B1 maps.',
+			'Inspect verified DICOM timepoints and six VFA inputs in the shared viewer. Browse slices, plot voxel or ROI signals, export CSV, or download the original ZIP. No DCE fitting or T1/B1 maps.',
 		action: 'Open DCE example',
 		destination: 'dce-example'
 	},

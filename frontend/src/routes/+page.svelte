@@ -16,6 +16,7 @@
 		type StoredScanSummary
 	} from '$lib/local-library';
 	import { loadZenodoDemo } from '$lib/imports/load-zenodo-demo';
+	import { DCE_ORIGINAL, DCE_REFERENCE_QUERY } from '$lib/imports/dce-catalog';
 	import { SESSION_LIMIT } from '$lib/imports/scan';
 	import type { Scan, ScanMetadata } from '$lib/imports/scan';
 	import UploadIcon from '~icons/lucide/upload';
@@ -150,10 +151,30 @@
 	/></svelte:head
 >
 <Header
-	><span class="text-sm font-semibold">Local dataset library</span><span class="ml-auto"
+	><span class="text-sm font-semibold">Dataset library</span><span class="ml-auto"
 		><OfflineStatus /></span
 	></Header
 >
+{#snippet dceReference()}
+	<div>
+		<h2 class="text-xl font-semibold tracking-tight">OSIPI Synthetic P1 · Visit 1</h2>
+		<p class="mt-2 text-sm text-muted-foreground">
+			DCE time series and VFA inputs · Public source · Viewing only
+		</p>
+		<div class="mt-3 flex flex-wrap items-center gap-x-4">
+			<a
+				class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:text-selection"
+				href={resolve('/viewer') + DCE_REFERENCE_QUERY}
+				>Open DCE dataset <ArrowUpRightIcon class="size-4" aria-hidden="true" /></a
+			>
+			<a
+				class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground"
+				href={DCE_ORIGINAL}
+				rel="noreferrer">Download ZIP from OSF · 201 MB</a
+			>
+		</div>
+	</div>
+{/snippet}
 <main class="min-h-0 flex-1 overflow-auto overscroll-contain">
 	{#if error}<p
 			class="mx-auto mt-5 max-w-6xl rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
@@ -162,17 +183,6 @@
 			{error}
 		</p>{/if}
 	<div class="px-4 pb-8 sm:px-6">
-		<div
-			class="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"
-		>
-			<div>
-				<h2 class="text-sm font-semibold">Synthetic DCE example · P1 visit 1</h2>
-				<p class="mt-1 text-xs text-muted-foreground">
-					Public OSIPI DICOM images, timepoint navigation and VFA inputs. Viewing only, no fitting.
-				</p>
-			</div>
-			<a class="button button-outline min-h-11" href={resolve('/dce-example')}>Open DCE example</a>
-		</div>
 		{#if loading}<p class="py-12 text-center text-sm text-muted-foreground" role="status">
 				Opening local storage…
 			</p>
@@ -230,7 +240,7 @@
 							</div>
 							<div>
 								<p class="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-									Reference dataset
+									Reference datasets
 								</p>
 								<h2 class="mt-2 text-xl font-semibold tracking-tight">OSIPI TF2.4 in-vivo brain</h2>
 								<p class="mt-2 text-sm text-muted-foreground">
@@ -248,6 +258,9 @@
 											aria-hidden="true"
 										/></button
 									>{/if}
+							</div>
+							<div class="border-t pt-6">
+								{@render dceReference()}
 							</div>
 						</div>
 						<a
@@ -325,6 +338,12 @@
 					Saved in this browser. Clearing site data removes local datasets; keep exported backups of
 					important work. Research use only.
 				</p>
+				<section class="mt-8 rounded-xl border bg-card p-5" aria-label="Reference datasets">
+					<p class="mb-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+						Public reference dataset
+					</p>
+					{@render dceReference()}
+				</section>
 			</div>
 		{/if}
 	</div>

@@ -70,9 +70,12 @@ The snapshot distinguishes three concepts:
   language or dependencies do not determine the browser support of OSIPY's
   implementation of the corresponding method.
 
-The viewer also has a browser IVIM client with a 4,096 selected-voxel limit, but
-the historical single-voxel demo evidence is not verification of that larger
-workflow. DCE, DSC and ASL are not enabled browser analysis workflows on this page.
+The browser IVIM viewer offers selected-voxel, ROI and whole-dataset fitting
+without fixed fit-size caps on voxels, signal samples or result-map memory.
+Time and memory still depend on the scan, fitter and device. The historical
+single-voxel demo evidence does not establish full-scan performance. The browser
+viewer is separate from the bounded synthetic-signal demo and from dataset
+import validation. DCE, DSC and ASL are not enabled browser analysis workflows.
 The running backend's `/catalog` remains authoritative for the actual local
 engine's advertised capabilities/version. This static page neither connects to
 that endpoint nor enables additional methods.

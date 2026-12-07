@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Dataset, VoxelVolume } from '$lib/ivim';
+	import { acquisitionLabel, acquisitionName } from '$lib/viewer-axis';
 	import IvimImage from '../IvimImage.svelte';
 	import GridIcon from '~icons/lucide/layout-grid';
 	import ListIcon from '~icons/lucide/list';
@@ -21,7 +22,7 @@
 		active: number;
 		selected: number[];
 		search: string;
-		range: string;
+		range?: string;
 		layout: 'grid' | 'list';
 		onselect: (index: number) => void;
 		ontoggle: (index: number) => void;
@@ -29,16 +30,22 @@
 		onclear: () => void;
 	} = $props();
 	let selecting = $state(false);
+	const reference = $derived(dataset.viewerAxis);
 	const filtered = $derived(
-		dataset.bValues
+		(reference?.values ?? dataset.bValues)
 			.map((b, index) => ({ b, index }))
 			.filter(
 				({ b, index }) =>
-					`ivim b ${b} ${dataset.name} volume ${index + 1}`
+					(reference
+						? `${acquisitionName(dataset)} ${index + 1} ${acquisitionLabel(dataset, index)} ${dataset.name}`
+						: `ivim b ${b} ${dataset.name} volume ${index + 1}`
+					)
 						.toLowerCase()
 						.includes(search.trim().toLowerCase()) &&
-					(range === 'all' ||
-						(range === 'low' ? b <= 100 : range === 'high' ? b > 100 : b === Number(range)))
+					(reference ||
+						range === 'all' ||
+						(b != null &&
+							(range === 'low' ? b <= 100 : range === 'high' ? b > 100 : b === Number(range))))
 			)
 	);
 	const slices = $derived(dataset.dimensions[2]);
@@ -50,7 +57,7 @@
 <div data-diagnostic="series" class="border-b p-3">
 	<div class="mb-3 flex items-center justify-between gap-2">
 		<h2 class="text-base font-semibold">
-			Series browser <span class="text-muted-foreground">/ {dataset.bValues.length}</span>
+			Series browser <span class="text-muted-foreground">/ {dataset.dimensions[3]}</span>
 		</h2>
 		<div class="flex">
 			<button
@@ -72,30 +79,35 @@
 		id="series-search"
 		type="search"
 		class="input w-full px-3 py-2 text-xs"
-		placeholder="Search series or b-value"
+		placeholder={reference
+			? `Search by ${acquisitionName(dataset).toLowerCase()}`
+			: 'Search series or b-value'}
 		bind:value={search}
 	/>
-	<div class="mt-3 flex gap-1" aria-label="Quick b-value filters">
-		{#each [{ value: 'all', label: 'All' }, { value: 'low', label: 'b ≤ 100' }, { value: 'high', label: 'b > 100' }] as filter (filter.value)}
-			<button
-				class="button button-ghost flex-1 px-1.5 text-xs max-[899px]:min-h-11"
-				aria-pressed={range === filter.value}
-				onclick={() => (range = filter.value)}>{filter.label}</button
-			>
-		{/each}
-	</div>
-	<label class="mt-3 flex items-center gap-2 text-xs"
-		>b-value
-		<select class="input min-w-0 flex-1 py-2 text-xs" bind:value={range}>
-			<option value="all">All acquired values</option><option value="low">0–100 s/mm²</option
-			><option value="high">&gt;100 s/mm²</option>
-			{#each [...new Set(dataset.bValues)] as b (b)}<option value={String(b)}>{b} s/mm²</option
-				>{/each}
-		</select>
-	</label>
+	{#if !reference}
+		<div class="mt-3 flex gap-1" aria-label="Quick b-value filters">
+			{#each [{ value: 'all', label: 'All' }, { value: 'low', label: 'b ≤ 100' }, { value: 'high', label: 'b > 100' }] as filter (filter.value)}
+				<button
+					class="button button-ghost flex-1 px-1.5 text-xs max-[899px]:min-h-11"
+					aria-pressed={range === filter.value}
+					onclick={() => (range = filter.value)}>{filter.label}</button
+				>
+			{/each}
+		</div>
+		<label class="mt-3 flex items-center gap-2 text-xs"
+			>b-value
+			<select class="input min-w-0 flex-1 py-2 text-xs" bind:value={range}>
+				<option value="all">All acquired values</option><option value="low">0–100 s/mm²</option
+				><option value="high">&gt;100 s/mm²</option>
+				{#each [...new Set(dataset.bValues)] as b (b)}<option value={String(b)}>{b} s/mm²</option
+					>{/each}
+			</select>
+		</label>
+	{/if}
 	{#if search.trim() || range !== 'all'}
 		<p class="mt-3 text-xs text-muted-foreground">
-			{filtered.length} of {dataset.bValues.length} volumes
+			{filtered.length} of {dataset.dimensions[3]}
+			{reference ? 'acquisitions' : 'volumes'}
 		</p>
 	{/if}
 	<div class="mt-3 flex items-center justify-between gap-2">
@@ -124,7 +136,9 @@
 		<div class="mt-1 flex items-center gap-1">
 			<button
 				class="button button-ghost h-8 px-2 text-xs max-[899px]:min-h-11"
-				onclick={() => onselectmany(filtered.map((v) => v.index))}>Select filtered</button
+				onclick={() =>
+					onselectmany(filtered.map((v) => v.index).filter((i) => !reference || volumes[i]))}
+				>{reference ? 'Select loaded' : 'Select filtered'}</button
 			>
 			<button
 				class="button button-ghost h-8 px-2 text-xs max-[899px]:min-h-11"
@@ -150,8 +164,10 @@
 				: ''}"
 			aria-pressed={selecting ? selected.includes(series.index) : undefined}
 			aria-current={active === series.index ? 'true' : undefined}
-			aria-label="{selecting ? 'Compare' : 'Open'} volume {series.index +
-				1}, b-value {series.b} s/mm²"
+			aria-label="{selecting ? 'Compare' : 'Open'} {acquisitionName(dataset)} {series.index +
+				1}, {acquisitionLabel(dataset, series.index)}{volumes[series.index]
+				? ''
+				: ', image not loaded'}"
 			title="Volume {series.index + 1}{active === series.index
 				? ' · Active volume'
 				: ''} · {selecting
@@ -163,15 +179,23 @@
 				class="relative bg-black {layout === 'list' ? 'w-20 shrink-0' : ''}"
 				style:aspect-ratio={aspect}
 			>
-				<IvimImage
-					thumbnail
-					volume={volumes[series.index]}
-					{dataset}
-					center={dataset.window[0]}
-					width={dataset.window[1]}
-					slice={Math.floor(slices / 2)}
-					label="IVIM volume {series.index + 1}, b={series.b}, middle native slice"
-				/>
+				{#if volumes[series.index]}<IvimImage
+						thumbnail
+						volume={volumes[series.index]}
+						{dataset}
+						center={dataset.window[0]}
+						width={dataset.window[1]}
+						slice={Math.floor(slices / 2)}
+						label="{acquisitionName(dataset)} {series.index + 1}, {acquisitionLabel(
+							dataset,
+							series.index
+						)}, middle native slice"
+					/>{:else}
+					<span
+						class="absolute inset-0 grid place-items-center text-center text-xs text-neutral-300"
+						>Not loaded</span
+					>
+				{/if}
 				{#if active === series.index}
 					<span
 						class="absolute top-2 right-2 size-2 rounded-full bg-selection ring-2 ring-black"
@@ -180,8 +204,14 @@
 				{/if}
 			</div>
 			<div class="px-2 py-2 text-left">
-				<span class="block text-xs font-semibold">b = {series.b}</span><span
-					class="block text-xs text-muted-foreground">Vol {series.index + 1}</span
+				<span class="block text-xs font-semibold"
+					>{reference
+						? series.b == null
+							? '—'
+							: acquisitionLabel(dataset, series.index)
+						: `b = ${series.b}`}</span
+				><span class="block text-xs text-muted-foreground"
+					>{reference ? acquisitionName(dataset) : 'Vol'} {series.index + 1}</span
 				>
 			</div>
 		</button>

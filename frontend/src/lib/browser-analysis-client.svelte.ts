@@ -1,5 +1,6 @@
 import { AnalysisClient } from './analysis-client.svelte';
-import { SvelteDate, SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { SvelteDate, SvelteSet } from 'svelte/reactivity';
+import { fitCurveAtVoxel, predictIvim } from './analysis';
 import type { Catalog, FitConfig, FitJob, FitResult, VoxelFit } from './analysis';
 import type { Dataset, VoxelVolume } from './ivim';
 import { voxelIndex } from './ivim';
@@ -27,6 +28,9 @@ const statusCodes = {
 	'1': 'post fit quality passed · convergence unavailable',
 	'2': 'unavailable or failed quality checks'
 };
+// Bound uninterrupted UI-thread work, not the total number of voxels.
+const MAP_CHUNK = 65_536;
+const yieldToUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const browserCatalog: Catalog = {
 	osipyVersion: OSIPY_VERSION,
 	library: [{ technique: 'IVIM', groups: [{ label: 'Models', methods: [...IVIM_MODELS] }] }],
@@ -49,12 +53,10 @@ const browserCatalog: Catalog = {
 
 export class BrowserAnalysisClient extends AnalysisClient {
 	override readonly engine = 'browser' as const;
-	override readonly maxVoxels = 4096;
 	private worker?: Worker;
 	private sequence = 0;
 	private epoch = 0;
 	private rejectPending?: (reason: Error) => void;
-	private details = new SvelteMap<string, SvelteMap<number, VoxelFit>>();
 	private trace?: ReturnType<typeof diagnosticOperation>;
 	private loggedReady = false;
 
@@ -123,37 +125,17 @@ export class BrowserAnalysisClient extends AnalysisClient {
 		this.trace = trace;
 		this.error = '';
 		const count = dataset.dimensions.slice(0, 3).reduce((a, b) => a * b, 1);
-		let selected: number[];
+		// Traverse the whole grid by index instead of allocating a second copy of its indices.
+		const selected = scope === 'dataset' ? undefined : [...new SvelteSet(indices)];
+		const selectedCount = selected?.length ?? count;
 		try {
-			if (scope === 'dataset' && count > this.maxVoxels)
-				throw new Error(
-					`Browser fitting is limited to ${this.maxVoxels.toLocaleString()} voxels per run. Select a smaller ROI or switch to Local Python for this dataset.`
-				);
-			selected =
-				scope === 'dataset'
-					? Array.from({ length: count }, (_, i) => i)
-					: [...new SvelteSet(indices)];
 			if (
-				!selected.length ||
-				selected.length > this.maxVoxels ||
-				selected.some((i) => !Number.isSafeInteger(i) || i < 0 || i >= count)
+				!Number.isSafeInteger(count) ||
+				count <= 0 ||
+				!selectedCount ||
+				selected?.some((i) => !Number.isSafeInteger(i) || i < 0 || i >= count)
 			)
-				throw new Error(
-					`Select between 1 and ${this.maxVoxels.toLocaleString()} in-bounds voxels for browser fitting.`
-				);
-			if (selected.length * dataset.bValues.length > 1_048_576)
-				throw new Error(
-					'This browser run exceeds one million signal samples. Choose a smaller ROI or use Local Python.'
-				);
-			// Native-grid maps feed the existing overlays and exports. Bound their allocation.
-			const retainedBytes = this.results.reduce(
-				(sum, r) => sum + Object.values(r.maps).reduce((bytes, map) => bytes + map.byteLength, 0),
-				0
-			);
-			if (retainedBytes + count * 7 * 4 > 256 * 1024 * 1024)
-				throw new Error(
-					'Browser parameter maps would exceed 256 MiB. Remove old browser runs, or use Local Python for this scan.'
-				);
+				throw new Error('Select at least one in-bounds voxel for browser fitting.');
 			if (volumes.length !== dataset.bValues.length || volumes.some((v) => v.length !== count))
 				throw new Error('Scan samples do not match the dataset geometry.');
 			validateBrowserIvimRequest(
@@ -164,7 +146,7 @@ export class BrowserAnalysisClient extends AnalysisClient {
 					bValues: dataset.bValues,
 					signal: dataset.bValues.map(() => 1)
 				},
-				4096
+				Infinity
 			);
 		} catch (error) {
 			trace.end('rejected', { category: 'validation' });
@@ -187,45 +169,56 @@ export class BrowserAnalysisClient extends AnalysisClient {
 		this.selected = job.id;
 		this.busy = true;
 		this.stage = this.worker ? 'Fitting in browser' : 'Downloading browser Python and OSIPY…';
-		trace.stage(this.worker ? 'ready' : 'read', { selectedVoxels: selected.length });
+		trace.stage(this.worker ? 'ready' : 'read', { selectedVoxels: selectedCount });
 		const started = performance.now();
 		const descriptors = browserCatalog.models.find((m) => m.id === config.model)!.parameters;
+		const mapDescriptors = [
+			...descriptors,
+			{ name: 'R2', unit: '' },
+			{ name: 'Valid', unit: 'mask' },
+			{ name: 'Status', unit: 'code' }
+		];
 		const maps: Record<string, Float32Array> = {};
-		const details = new SvelteMap<number, VoxelFit>();
 		const errors: string[] = [];
 		let valid = 0,
 			computeMs = 0,
 			pythonVersion = '';
+		let lastUpdate = started;
 		try {
-			for (const name of [...descriptors.map((p) => p.name), 'R2', 'Valid', 'Status'])
-				maps[name] = new Float32Array(count).fill(['Valid', 'Status'].includes(name) ? 0 : NaN);
-			for (let n = 0; n < selected.length; n++) {
+			this.stage = 'Preparing browser parameter maps…';
+			await yieldToUi();
+			if (epoch !== this.epoch) return;
+			for (const { name } of mapDescriptors) {
+				const values = (maps[name] = new Float32Array(count));
+				if (name === 'Valid' || name === 'Status') continue;
+				for (let offset = 0; offset < count; offset += MAP_CHUNK) {
+					values.fill(NaN, offset, Math.min(count, offset + MAP_CHUNK));
+					if (performance.now() - lastUpdate >= 50) {
+						await yieldToUi();
+						if (epoch !== this.epoch) return;
+						lastUpdate = performance.now();
+					}
+				}
+			}
+			this.stage = this.worker ? 'Fitting in browser' : 'Downloading browser Python and OSIPY…';
+			for (let n = 0; n < selectedCount; n++) {
 				if (epoch !== this.epoch) return;
-				const index = selected[n];
+				const index = selected?.[n] ?? n;
 				const signal = volumes.map((v) => v[index] * dataset.slope + dataset.intercept);
-				const voxel = [
-					index % dataset.dimensions[0],
-					Math.floor(index / dataset.dimensions[0]) % dataset.dimensions[1],
-					Math.floor(index / (dataset.dimensions[0] * dataset.dimensions[1]))
-				];
 				maps.Status[index] = 2;
-				const unavailable: VoxelFit = {
-					voxel,
-					b_values: dataset.bValues,
-					signal,
-					available: false,
-					reason: 'invalid_estimate',
-					params: null,
-					fitted_curve: null,
-					r_squared: null
-				};
 				// Do not drop, clamp or fabricate invalid input samples, including background zeros.
 				if (signal.some((v) => !Number.isFinite(v) || v <= 0 || v > 1e9)) {
-					details.set(index, unavailable);
-					if (errors.length < 10)
+					if (errors.length < 10) {
+						const [width, height] = dataset.dimensions;
+						const voxel = [
+							index % width,
+							Math.floor(index / width) % height,
+							Math.floor(index / (width * height))
+						];
 						errors.push(
 							`Voxel (${voxel.join(', ')}): signals must be finite, positive and at most 1e9; no samples were changed.`
 						);
+					}
 				} else {
 					const fitted = await this.fit({
 						...job.config,
@@ -252,30 +245,46 @@ export class BrowserAnalysisClient extends AnalysisClient {
 						maps.Status[index] = 1;
 					}
 					maps.R2[index] = fitted.rSquared ?? NaN;
-					details.set(
-						index,
-						passed
-							? {
-									...unavailable,
-									available: true,
-									reason: null,
-									params,
-									fitted_curve: fitted.fittedCurve,
-									r_squared: fitted.rSquared
-								}
-							: unavailable
-					);
 				}
-				this.runs = this.runs.map((r) =>
-					r.id === job.id ? { ...r, progress: (n + 1) / selected.length } : r
-				);
-				if (Math.floor(((n + 1) * 10) / selected.length) !== Math.floor((n * 10) / selected.length))
+				const progress = (n + 1) / selectedCount;
+				if (Math.floor(progress * 10) !== Math.floor((n * 10) / selectedCount))
 					diagnostic('analysis.state', {
 						operation: trace.id,
 						engine: 'browser',
 						state: 'running',
-						progress: (n + 1) / selected.length
+						progress
 					});
+				if (performance.now() - lastUpdate >= 50) {
+					this.runs = this.runs.map((r) => (r.id === job.id ? { ...r, progress } : r));
+					// Background voxels skip the worker; yield so long stretches remain cancellable.
+					await yieldToUi();
+					if (epoch !== this.epoch) return;
+					lastUpdate = performance.now();
+				}
+			}
+			this.stage = 'Preparing browser fit results…';
+			await yieldToUi();
+			if (epoch !== this.epoch) return;
+			const mapRanges = [];
+			for (const { name, unit } of mapDescriptors) {
+				const values = maps[name];
+				let min = Infinity;
+				let max = -Infinity;
+				for (let offset = 0; offset < count; offset += MAP_CHUNK) {
+					const end = Math.min(count, offset + MAP_CHUNK);
+					for (let i = offset; i < end; i++) {
+						const value = values[i];
+						if (!Number.isFinite(value)) continue;
+						min = Math.min(min, value);
+						max = Math.max(max, value);
+					}
+					if (performance.now() - lastUpdate >= 50) {
+						await yieldToUi();
+						if (epoch !== this.epoch) return;
+						lastUpdate = performance.now();
+					}
+				}
+				mapRanges.push({ name, unit, ...this.normalizeRange(min, max) });
 			}
 			const completedAt = new SvelteDate().toISOString();
 			const durationSeconds = (performance.now() - started) / 1000;
@@ -298,18 +307,13 @@ export class BrowserAnalysisClient extends AnalysisClient {
 					osipyVersion: OSIPY_VERSION,
 					config: job.config,
 					scope,
-					selectedVoxels: selected.length,
+					selectedVoxels: selectedCount,
 					validVoxels: valid,
 					statusCodes,
-					statusCounts: { '0': count - selected.length, '1': valid, '2': selected.length - valid },
+					statusCounts: { '0': count - selectedCount, '1': valid, '2': selectedCount - valid },
 					durationSeconds,
 					completedAt,
-					maps: [
-						...descriptors,
-						{ name: 'R2', unit: '' },
-						{ name: 'Valid', unit: 'mask' },
-						{ name: 'Status', unit: 'code' }
-					].map((p) => ({ name: p.name, unit: p.unit, ...this.range(maps[p.name]) })),
+					maps: mapRanges,
 					errors,
 					samplePolicy:
 						'All acquired samples in original order, including repetitions; original scalar scaling; no averaging',
@@ -329,7 +333,6 @@ export class BrowserAnalysisClient extends AnalysisClient {
 					}
 				}
 			};
-			this.details.set(job.id, details);
 			this.results = [...this.results, result];
 			this.runs = this.runs.map((r) =>
 				r.id === job.id
@@ -338,14 +341,14 @@ export class BrowserAnalysisClient extends AnalysisClient {
 							state: 'completed',
 							progress: 1,
 							finishedAt: completedAt,
-							summary: { validVoxels: valid, selectedVoxels: selected.length, durationSeconds }
+							summary: { validVoxels: valid, selectedVoxels: selectedCount, durationSeconds }
 						}
 					: r
 			);
 			this.map = 'none';
 			this.onresult?.(result);
 			this.stage = 'Ready · browser fitting';
-			trace.end('success', { selectedVoxels: selected.length, validVoxels: valid });
+			trace.end('success', { selectedVoxels: selectedCount, validVoxels: valid });
 		} catch (error) {
 			if (epoch !== this.epoch) return;
 			trace.end('failed', { category: diagnosticError(error) });
@@ -360,21 +363,41 @@ export class BrowserAnalysisClient extends AnalysisClient {
 		}
 	}
 
-	override async voxel(job: FitJob, x: number, y: number, z: number): Promise<VoxelFit> {
+	override async voxel(
+		job: FitJob,
+		x: number,
+		y: number,
+		z: number,
+		scan?: { dataset: Dataset; volumes: VoxelVolume[] }
+	): Promise<VoxelFit> {
 		const result = this.results.find((r) => r.id === job.id);
 		if (!result) throw new Error('Browser result is no longer available.');
-		return (
-			this.details.get(job.id)?.get(voxelIndex(x, y, z, result.report.dataset.dimensions)) ?? {
-				voxel: [x, y, z],
-				b_values: result.report.dataset.bValues,
-				signal: [],
-				available: false,
-				reason: 'not_selected',
-				params: null,
-				fitted_curve: null,
-				r_squared: null
-			}
-		);
+		const { dimensions, bValues, sha256, slope, intercept } = result.report.dataset;
+		const voxel = [x, y, z];
+		if (
+			voxel.some(
+				(value, axis) => !Number.isSafeInteger(value) || value < 0 || value >= dimensions[axis]
+			)
+		)
+			throw new Error('Voxel is outside the fitted scan.');
+		const index = voxelIndex(x, y, z, dimensions);
+		const selected = result.maps.Status[index] !== 0;
+		const curve = fitCurveAtVoxel(result, index);
+		const params = curve?.valid ? curve.parameters : null;
+		const rSquared = result.maps.R2[index];
+		return {
+			voxel,
+			b_values: bValues,
+			signal:
+				selected && scan?.dataset.sha256 === sha256
+					? scan.volumes.map((volume) => volume[index] * slope + intercept)
+					: [],
+			available: params !== null,
+			reason: params ? null : selected ? 'invalid_estimate' : 'not_selected',
+			params,
+			fitted_curve: params ? bValues.map((b) => predictIvim(b, params)) : null,
+			r_squared: params && Number.isFinite(rSquared) ? rSquared : null
+		};
 	}
 	override async loadResult(job: FitJob) {
 		this.selected = job.id;
@@ -384,7 +407,6 @@ export class BrowserAnalysisClient extends AnalysisClient {
 		if (!['completed', 'failed', 'cancelled'].includes(job.state)) return;
 		this.runs = this.runs.filter((r) => r.id !== job.id);
 		this.results = this.results.filter((r) => r.id !== job.id);
-		this.details.delete(job.id);
 	}
 	private stopWorker() {
 		this.worker?.terminate();

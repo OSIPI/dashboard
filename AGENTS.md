@@ -6,6 +6,12 @@
 - Repository-level automation, release entry points, CI, Docker packaging (`Dockerfile`, `docker/`), and project/governance metadata (`CITATION.cff`, `codemeta.json`, `.zenodo.json`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, `ROADMAP.md`) live at the root.
 - Keep project-specific implementation guidance in `frontend/AGENTS.md`.
 
+## Application Limits
+
+- Do not impose arbitrary application caps on valid workloads: dataset size, voxel and sample counts, batch totals, runtime, or result size. This applies to the browser dashboard and the optional local Python backend. Let actual device and platform capabilities determine what can run.
+- When working on a feature, replace existing arbitrary caps with streaming, chunking, or lazy allocation where appropriate. Chunk sizes may bound temporary memory, not the total work a user can request. Keep long jobs cancellable, show progress, and report actual resource failures without silently truncating data or results.
+- Preserve format and scientific input validation, security and data-integrity controls, and genuine platform constraints. Any fixed limit that must remain for one of these reasons needs a documented rationale and a clear user-facing explanation; do not describe an application policy as a platform limit.
+
 ## Capability Catalog Maintenance
 
 - Keep the `/packages` capability catalog current in the same change that adds, changes or removes scientific methods or dashboard functionality, upgrades OSIPY, or changes tracked roadmap status. This applies to frontend and backend work; follow the catalog guidance in `frontend/AGENTS.md`.

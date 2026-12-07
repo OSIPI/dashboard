@@ -50,7 +50,6 @@ type ApiJob = {
 
 export class AnalysisClient {
 	readonly engine: 'browser' | 'local' = 'local';
-	readonly maxVoxels: number = Infinity;
 	onresult?: (result: FitResult) => void;
 	url = $state('http://127.0.0.1:60016');
 	catalog = $state<Catalog>();
@@ -479,11 +478,20 @@ export class AnalysisClient {
 				min = Math.min(min, value);
 				max = Math.max(max, value);
 			}
+		return this.normalizeRange(min, max);
+	}
+	protected normalizeRange(min: number, max: number) {
 		if (!Number.isFinite(min)) return { min: 0, max: 1 };
 		if (max <= min) max = min + Math.max(Math.abs(min) * 0.01, 1e-12);
 		return { min, max };
 	}
-	async voxel(job: FitJob, x: number, y: number, z: number): Promise<VoxelFit> {
+	async voxel(
+		job: FitJob,
+		x: number,
+		y: number,
+		z: number,
+		_scan?: { dataset: Dataset; volumes: VoxelVolume[] }
+	): Promise<VoxelFit> {
 		return (await (
 			await this.request(`/fits/${job.id}/voxel?x=${x}&y=${y}&z=${z}`)
 		).json()) as VoxelFit;

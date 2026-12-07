@@ -20,6 +20,8 @@ export type Dataset = {
 	intercept: number;
 	bValues: number[];
 	bVectors: number[][];
+	/** Non-diffusion acquisition axis for the read-only public viewer. */
+	viewerAxis?: { kind: 'time' | 'flip'; values: (number | null)[] };
 	dtype: string;
 	order: string;
 	byteLength: number;
@@ -37,6 +39,7 @@ export function validateDataset(value: unknown): Dataset {
 		Array.isArray(v) && v.length === length && v.every(Number.isFinite);
 	if (
 		d.schema !== 1 ||
+		d.viewerAxis !== undefined ||
 		typeof d.id !== 'string' ||
 		!d.id ||
 		typeof d.name !== 'string' ||

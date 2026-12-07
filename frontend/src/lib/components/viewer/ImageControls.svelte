@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { acquisitionLabel, acquisitionName } from '$lib/viewer-axis';
 	import type { Dataset, VoxelVolume } from '$lib/ivim';
 	import { minimumWindow, displayStep, type Display } from '$lib/workspace';
 	import { MRI_WINDOW_PRESETS, presetWindow, type MriWindowPreset } from '$lib/windowing';
@@ -59,11 +60,11 @@
 		/>
 		<NumericControl
 			compact
-			label="Volume"
+			label={acquisitionName(dataset)}
 			value={active + 1}
 			min={1}
-			max={dataset.bValues.length}
-			detail="b = {dataset.bValues[active]} s/mm²"
+			max={dataset.dimensions[3]}
+			detail={acquisitionLabel(dataset, active)}
 			onchange={(value) => onvolume(value - 1)}
 		/>
 	</fieldset>
