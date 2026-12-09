@@ -12,6 +12,7 @@
 	import { autoWindow, zoomAtPointer, type Display, type WindowRegion } from '$lib/workspace';
 	import { dragWindow } from '$lib/windowing';
 	import { on } from 'svelte/events';
+	import { wheelSteps, type WheelAccumulator } from '$lib/viewer-input';
 	import type { ImageOverlay } from '$lib/analysis';
 	import type { ViewerTool, PixelPoint, RoiOverlay } from '$lib/roi';
 	let {
@@ -29,6 +30,7 @@
 		wheel = 'zoom',
 		dragBinding = 'tool',
 		onslice,
+		onvolumestep,
 		onshortcut,
 		temporaryPan = false,
 		magnification = 0,
@@ -54,6 +56,8 @@
 		wheel?: 'zoom' | 'slice';
 		dragBinding?: 'tool' | 'slice';
 		onslice?: (slice: number) => void;
+		/** Ctrl/⌘ + wheel: step the acquisition by this many volumes. */
+		onvolumestep?: (delta: number) => void;
 		onshortcut?: (event: KeyboardEvent) => void;
 		temporaryPan?: boolean;
 		magnification?: number;
@@ -140,8 +144,8 @@
 		return [u * nx, v * ny];
 	}
 	function wheelZoom(node: HTMLButtonElement) {
-		let accumulated = 0;
-		let lastWheel = 0;
+		const sliceWheel: WheelAccumulator = { total: 0, last: 0 };
+		const volumeWheel: WheelAccumulator = { total: 0, last: 0 };
 		const destroy = on(
 			node,
 			'wheel',
@@ -161,17 +165,15 @@
 				event.stopPropagation();
 				const bounds = layer.getBoundingClientRect();
 				onactivate();
+				if ((event.ctrlKey || event.metaKey) && onvolumestep) {
+					// One volume per wheel notch: acquisitions are few, so skipping any would hide data.
+					const steps = wheelSteps(volumeWheel, event.deltaY * unit, performance.now(), 1);
+					if (steps) onvolumestep(steps);
+					return;
+				}
 				if (wheel === 'slice' && onslice) {
-					const now = performance.now();
-					if (now - lastWheel > 200 || Math.sign(accumulated) !== Math.sign(event.deltaY))
-						accumulated = 0;
-					lastWheel = now;
-					accumulated += event.deltaY * unit;
-					const steps = Math.trunc(accumulated / 40);
-					if (steps) {
-						selectSlice(slice + steps);
-						accumulated -= steps * 40;
-					}
+					const steps = wheelSteps(sliceWheel, event.deltaY * unit, performance.now());
+					if (steps) selectSlice(slice + steps);
 					return;
 				}
 				onview(
@@ -324,7 +326,9 @@
 <button
 	data-viewer-tile
 	use:wheelZoom
-	title="Scroll to {wheel === 'slice' ? 'step slices' : 'zoom'}. {slicing
+	title="Scroll to {wheel === 'slice' ? 'step slices' : 'zoom'}. {onvolumestep
+		? 'Ctrl/⌘ + scroll to step volumes. '
+		: ''}{slicing
 		? 'Drag to step slices.'
 		: ''} Hold Space + drag to pan. Shift+scroll moves through the multiview grid. Configure bindings in navigation shortcuts."
 	class="[container-type:size] relative grid size-full min-h-0 place-items-center overflow-hidden border bg-[#080808] text-[#ddd] {active

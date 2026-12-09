@@ -255,7 +255,8 @@
 					minimum: analysis.minimum,
 					maximum: analysis.maximum,
 					opacity: analysis.opacity,
-					showInvalid: analysis.showInvalid || ['Valid', 'Status'].includes(analysis.map)
+					showInvalid: analysis.showInvalid || ['Valid', 'Status'].includes(analysis.map),
+					standalone: analysis.mapDisplay === 'standalone'
 				}
 			: undefined
 	);
@@ -922,8 +923,8 @@
 							? ''
 							: 'hidden'}"
 					>
-					<SavedVoxels
-						dataset={imageDataset}
+						<SavedVoxels
+							dataset={imageDataset}
 							{bookmarks}
 							bind:compared
 							bind:note
@@ -1003,7 +1004,11 @@
 							onresetlayout={resetLayout}
 							onmessage={(text) => (message = text)}
 						/>
-						<DatasetDetails dataset={imageDataset} {active} bind:open={preferences.current.metadataOpen} />
+						<DatasetDetails
+							dataset={imageDataset}
+							{active}
+							bind:open={preferences.current.metadataOpen}
+						/>
 						<ExportPanel
 							dataset={imageDataset}
 							{volumes}

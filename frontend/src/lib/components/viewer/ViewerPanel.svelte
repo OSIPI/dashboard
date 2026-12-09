@@ -23,6 +23,7 @@
 	import {
 		INPUT_ACTIONS,
 		defaultInputPreferences,
+		stepIndex,
 		readInputPreferences,
 		shortcutKey,
 		type InputAction
@@ -111,9 +112,7 @@
 		if (action === 'previousSlice' || action === 'nextSlice')
 			selectSlice(slice + (action === 'nextSlice' ? 1 : -1));
 		else if (action === 'previousVolume' || action === 'nextVolume')
-			onvolume?.(
-				Math.max(0, Math.min(dataset.dimensions[3] - 1, index + (action === 'nextVolume' ? 1 : -1)))
-			);
+			onvolume?.(stepIndex(index, action === 'nextVolume' ? 1 : -1, dataset.dimensions[3]));
 		else if (action === 'reset') onreset();
 		else if (action === 'zoomIn' || action === 'zoomOut') {
 			const view = linked ? display : (tiles[index] ?? display);
@@ -413,6 +412,12 @@
 									: 'Step through slices'}</span
 							>
 						</li>
+						{#if onvolume}<li class="flex gap-2">
+								<MouseIcon aria-hidden="true" /><span
+									><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + scroll · Step through volumes; stops at the first and
+									last</span
+								>
+							</li>{/if}
 						<li class="flex gap-2">
 							<HandIcon aria-hidden="true" /><span><kbd>Space</kbd> + drag · Pan temporarily</span>
 						</li>
@@ -555,6 +560,12 @@
 						wheel={input.current.wheel}
 						dragBinding={input.current.drag}
 						onslice={selectSlice}
+						onvolumestep={onvolume
+							? (delta) => {
+									active = index;
+									onvolume?.(stepIndex(index, delta, dataset.dimensions[3]));
+								}
+							: undefined}
 						onshortcut={(event) => shortcut(event, index)}
 						linkedViews={linked && showLink}
 						magnification={index === active ? magnification : 0}

@@ -3,6 +3,8 @@ import {
 	localApiUrl,
 	predictIvim,
 	overlayColor,
+	compositePixel,
+	type ImageOverlay,
 	parseNiftiMap,
 	datasetForm,
 	voxelCoordinates,
@@ -92,6 +94,34 @@ test('local API URLs are loopback-only and fitted signal is not an acquisition i
 	expect(predictIvim(100, p)).toBeCloseTo(1000 * (0.8 * Math.exp(-0.1) + 0.2 * Math.exp(-2)));
 	expect(overlayColor(0, 0, 1)).toEqual([68, 1, 84]);
 	expect(overlayColor(1, 0, 1)).toEqual([253, 231, 37]);
+});
+
+test('parameter maps render as an overlay or as a standalone volume', () => {
+	const map: ImageOverlay = {
+		values: new Float32Array([0, 1, Number.NaN, 0.5]),
+		valid: new Float32Array([1, 1, 1, 0]),
+		minimum: 0,
+		maximum: 1,
+		opacity: 0.5,
+		showInvalid: false
+	};
+	// No map: plain grayscale.
+	expect(compositePixel(100, undefined, 0)).toEqual([100, 100, 100]);
+	// Overlay blends the map color into the acquired image.
+	expect(compositePixel(100, map, 0)).toEqual([84, 51, 92]);
+	// Missing or invalid estimates keep the acquired image in overlay mode.
+	expect(compositePixel(100, map, 2)).toEqual([100, 100, 100]);
+	expect(compositePixel(100, map, 3)).toEqual([100, 100, 100]);
+	const standalone = { ...map, standalone: true };
+	// Standalone shows the full map color regardless of the image or opacity.
+	expect(compositePixel(100, standalone, 0)).toEqual([68, 1, 84]);
+	expect(compositePixel(7, standalone, 1)).toEqual([253, 231, 37]);
+	// Missing or invalid estimates are black, never the underlying anatomy.
+	expect(compositePixel(200, standalone, 2)).toEqual([0, 0, 0]);
+	expect(compositePixel(200, standalone, 3)).toEqual([0, 0, 0]);
+	expect(compositePixel(200, { ...standalone, showInvalid: true }, 3)).toEqual(
+		overlayColor(0.5, 0, 1)
+	);
 });
 
 test('simplified IVIM curve uses its fitted cutoff without inventing D*', () => {

@@ -62,3 +62,31 @@ export function readInputPreferences(raw: string): InputPreferences {
 		return defaults;
 	}
 }
+
+/** Pixels of wheel travel per slice or volume step. */
+export const WHEEL_STEP_PIXELS = 40;
+export type WheelAccumulator = { total: number; last: number };
+/**
+ * Turn wheel/trackpad deltas into whole navigation steps. Small trackpad deltas
+ * accumulate; a pause over 200 ms or a direction change starts a new gesture.
+ * `maxPerEvent` caps how far one event can move (one mouse-wheel notch is usually
+ * 100 px); travel beyond the cap is dropped rather than carried into the next event.
+ */
+export function wheelSteps(
+	state: WheelAccumulator,
+	deltaPixels: number,
+	now: number,
+	maxPerEvent = Infinity
+): number {
+	if (now - state.last > 200 || Math.sign(state.total) !== Math.sign(deltaPixels)) state.total = 0;
+	state.last = now;
+	state.total += deltaPixels;
+	const whole = Math.trunc(state.total / WHEEL_STEP_PIXELS) || 0;
+	const steps = Math.max(-maxPerEvent, Math.min(maxPerEvent, whole));
+	state.total = steps === whole ? state.total - steps * WHEEL_STEP_PIXELS : 0;
+	return steps;
+}
+/** Clamp a stepped index to the dataset range; navigation never wraps. */
+export function stepIndex(current: number, delta: number, count: number): number {
+	return Math.max(0, Math.min(count - 1, current + delta));
+}

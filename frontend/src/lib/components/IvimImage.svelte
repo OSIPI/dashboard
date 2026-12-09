@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { windowPixel, type Dataset, type VoxelVolume } from '$lib/ivim';
-	import { overlayColor, type ImageOverlay } from '$lib/analysis';
+	import { compositePixel, type ImageOverlay } from '$lib/analysis';
 	import type { RoiOverlay } from '$lib/roi';
 	let {
 		volume,
@@ -49,21 +49,11 @@
 				width
 			);
 			const value = invert ? 255 - gray : gray;
-			image.data[i * 4] = value;
-			image.data[i * 4 + 1] = value;
-			image.data[i * 4 + 2] = value;
+			const [r, g, b] = compositePixel(value, overlay, sourceIndex);
+			image.data[i * 4] = r;
+			image.data[i * 4 + 1] = g;
+			image.data[i * 4 + 2] = b;
 			image.data[i * 4 + 3] = 255;
-			if (
-				overlay &&
-				Number.isFinite(overlay.values[sourceIndex]) &&
-				(overlay.showInvalid || overlay.valid[sourceIndex] === 1)
-			) {
-				const color = overlayColor(overlay.values[sourceIndex], overlay.minimum, overlay.maximum);
-				for (let channel = 0; channel < 3; channel++)
-					image.data[i * 4 + channel] = Math.round(
-						value * (1 - overlay.opacity) + color[channel] * overlay.opacity
-					);
-			}
 			if (roi?.mask[sourceIndex])
 				for (let channel = 0; channel < 3; channel++)
 					image.data[i * 4 + channel] = Math.round(

@@ -207,7 +207,7 @@
 		<div class="space-y-3 border-t pt-3 text-xs">
 			<h3 class="font-semibold">Parameter maps</h3>
 			<p class="text-muted-foreground">
-				Overlay colors on the MRI image, not the voxel-signal graph.
+				Show a map over the MRI image or on its own. Maps are not drawn on the voxel-signal graph.
 			</p>
 			<select
 				class="input w-full text-xs"
@@ -220,22 +220,35 @@
 					>{/each}</select
 			>
 			{#if client.map !== 'none'}
+				<div class="grid grid-cols-2 gap-1" role="group" aria-label="Map display">
+					{#each [['overlay', 'Overlay on image'], ['standalone', 'Map only']] as const as [mode, label] (mode)}<button
+							type="button"
+							class="button h-8 px-2 text-xs max-[899px]:h-11 {client.mapDisplay === mode
+								? 'button-outline border-selection text-selection'
+								: 'button-ghost'}"
+							aria-pressed={client.mapDisplay === mode}
+							onclick={() => (client.mapDisplay = mode)}>{label}</button
+						>{/each}
+				</div>
 				{#if result.report.validVoxels === 0 && !client.showInvalid}<p
 						class="text-muted-foreground"
 					>
 						No valid map values to display from this run.
 					</p>{/if}
-				<label class="block"
-					>Map opacity<input
-						class="mt-1 w-full accent-selection"
-						aria-label="Map opacity"
-						type="range"
-						min="0"
-						max="1"
-						step="0.05"
-						bind:value={client.opacity}
-					/></label
-				>
+				{#if client.mapDisplay === 'overlay'}<label class="block"
+						>Map opacity<input
+							class="mt-1 w-full accent-selection"
+							aria-label="Map opacity"
+							type="range"
+							min="0"
+							max="1"
+							step="0.05"
+							bind:value={client.opacity}
+						/></label
+					>{:else}<p class="text-muted-foreground">
+						The map is shown without the acquired image; black voxels have no displayed estimate.
+						Changing volume does not change a parameter map.
+					</p>{/if}
 				<div class="grid grid-cols-2 gap-2">
 					<label
 						>Map minimum<input

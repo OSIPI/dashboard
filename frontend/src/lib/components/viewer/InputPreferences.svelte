@@ -50,8 +50,9 @@
 	</label>
 	<p class="text-muted-foreground">
 		Slice drag: down advances, up reverses, one slice per 24 pixels. Pan and ROI tools take
-		priority. Space + drag always pans; Shift + wheel scrolls the grid. Right-click opens layouts.
-		Arrow keys move the voxel or pan with Pan selected. Escape cancels an ROI; Ctrl/⌘ + Z undoes it.
+		priority. Space + drag always pans; Ctrl/⌘ + wheel steps volumes; Shift + wheel scrolls the
+		grid. Right-click opens layouts. Arrow keys move the voxel or pan with Pan selected. Escape
+		cancels an ROI; Ctrl/⌘ + Z undoes it.
 	</p>
 	<p class="text-muted-foreground">
 		Shortcuts work only with an image focused, never in text fields or other controls. Focus a

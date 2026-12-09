@@ -95,7 +95,10 @@ export type ImageOverlay = {
 	maximum: number;
 	opacity: number;
 	showInvalid: boolean;
+	/** Show the map on its own, without the acquired image underneath. */
+	standalone?: boolean;
 };
+export type MapDisplay = 'overlay' | 'standalone';
 
 export function compatibleFitResults(results: FitResult[], dataset: Dataset): FitResult[] {
 	return results.filter(
@@ -293,6 +296,26 @@ export function predictIvim(b: number, p: Record<string, number>): number {
 	return b > threshold
 		? p.S0 * (1 - p.f) * Math.exp(-b * p.D)
 		: p.S0 * ((1 - p.f) * Math.exp(-b * p.D) + p.f);
+}
+/**
+ * RGB for one rendered voxel. Overlay mode blends the map color into the grayscale
+ * image; standalone mode shows only the map, with voxels lacking a displayable
+ * estimate left black so they cannot be mistaken for low parameter values.
+ */
+export function compositePixel(
+	gray: number,
+	overlay: ImageOverlay | undefined,
+	index: number
+): [number, number, number] {
+	if (!overlay) return [gray, gray, gray];
+	const value = overlay.values[index];
+	const shown = Number.isFinite(value) && (overlay.showInvalid || overlay.valid[index] === 1);
+	if (!shown) return overlay.standalone ? [0, 0, 0] : [gray, gray, gray];
+	const color = overlayColor(value, overlay.minimum, overlay.maximum);
+	if (overlay.standalone) return color;
+	return color.map((channel) =>
+		Math.round(gray * (1 - overlay.opacity) + channel * overlay.opacity)
+	) as [number, number, number];
 }
 export function overlayColor(
 	value: number,
