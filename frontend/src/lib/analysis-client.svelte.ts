@@ -10,6 +10,7 @@ import {
 	type FitJob,
 	type FitReport,
 	type FitResult,
+	type MapDisplay,
 	type VoxelFit
 } from './analysis';
 import type { Dataset, VoxelVolume } from './ivim';
@@ -64,6 +65,7 @@ export class AnalysisClient {
 	minimum = $state(0);
 	maximum = $state(1);
 	showInvalid = $state(false);
+	mapDisplay = $state<MapDisplay>('overlay');
 	private endpoint = '';
 	private datasets = new SvelteMap<string, string>();
 	private controller = new AbortController();

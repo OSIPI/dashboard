@@ -62,3 +62,62 @@ export function readInputPreferences(raw: string): InputPreferences {
 		return defaults;
 	}
 }
+
+/** Pixels of wheel travel per slice or volume step. */
+export const WHEEL_STEP_PIXELS = 40;
+export type WheelAccumulator = { total: number; last: number };
+/**
+ * Turn wheel/trackpad deltas into whole navigation steps. Small trackpad deltas
+ * accumulate; a pause over 200 ms or a direction change starts a new gesture.
+ * `maxPerEvent` caps how far one event can move (one mouse-wheel notch is usually
+ * 100 px); travel beyond the cap is dropped rather than carried into the next event.
+ */
+export function wheelSteps(
+	state: WheelAccumulator,
+	deltaPixels: number,
+	now: number,
+	maxPerEvent = Infinity
+): number {
+	if (now - state.last > 200 || Math.sign(state.total) !== Math.sign(deltaPixels)) state.total = 0;
+	state.last = now;
+	state.total += deltaPixels;
+	const whole = Math.trunc(state.total / WHEEL_STEP_PIXELS) || 0;
+	const steps = Math.max(-maxPerEvent, Math.min(maxPerEvent, whole));
+	state.total = steps === whole ? state.total - steps * WHEEL_STEP_PIXELS : 0;
+	return steps;
+}
+/** Clamp a stepped index to the dataset range; navigation never wraps. */
+export function stepIndex(current: number, delta: number, count: number): number {
+	return Math.max(0, Math.min(count - 1, current + delta));
+}
+
+type WheelLike = Pick<WheelEvent, 'ctrlKey' | 'metaKey' | 'deltaMode' | 'deltaY'>;
+/**
+ * Ctrl/⌘ + wheel steps volumes. Chromium and Firefox report trackpad pinch as a
+ * wheel event with ctrlKey and fractional pixel deltas, so those stay zoom; a
+ * physical Ctrl + wheel notch reports whole pixels or lines. ⌘ is never a pinch.
+ */
+export function isVolumeWheel(event: WheelLike): boolean {
+	if (event.metaKey) return true;
+	return event.ctrlKey && (event.deltaMode !== 0 || Number.isInteger(event.deltaY));
+}
+/**
+ * Next volume in `direction` from `current` that is not already open in another
+ * pane, so stepping one pane never collides with its neighbours. Stays put at the ends.
+ */
+export function nextOpenVolume(
+	current: number,
+	delta: number,
+	count: number,
+	open: readonly number[]
+): number {
+	const direction = Math.sign(delta);
+	let target = current;
+	for (let moved = 0; moved < Math.abs(delta); moved++) {
+		let next = target + direction;
+		while (next >= 0 && next < count && next !== current && open.includes(next)) next += direction;
+		if (next < 0 || next >= count) break;
+		target = next;
+	}
+	return target;
+}

@@ -191,6 +191,7 @@
 		<div class="@container space-y-2 px-3 pb-3">
 			{#each ['Voxel X', 'Voxel Y', 'Voxel Z'] as label, i (label)}
 				<NumericControl
+					kind="slider"
 					{label}
 					value={voxel[i] + 1}
 					min={1}

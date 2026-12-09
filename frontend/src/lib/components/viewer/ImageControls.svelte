@@ -51,6 +51,7 @@
 		<legend class="mb-2 text-xs font-semibold">Acquisition</legend>
 		<NumericControl
 			compact
+			kind="slider"
 			label="Slice"
 			value={slice + 1}
 			min={1}
@@ -60,6 +61,7 @@
 		/>
 		<NumericControl
 			compact
+			kind="slider"
 			label={acquisitionName(dataset)}
 			value={active + 1}
 			min={1}
