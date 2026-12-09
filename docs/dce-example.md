@@ -3,8 +3,9 @@
 The dataset library lists the public DCE reference and links to
 `/viewer?reference=synthetic-dce-p1` (`/dashboard/viewer?reference=synthetic-dce-p1`
 on Pages). The DCE tab uses the same series browser, image viewer, cine,
-voxel signal chart, ROI tools and saved-voxel inspector as IVIM. It does not import scans into the local library or
-change IVIM, the general local-file importer, or fitting APIs. The original ZIP
+voxel signal chart, ROI tools and saved-voxel inspector as IVIM. **Analyze** runs
+the pinned P1 analysis in browser-local Python. It does not import scans into the local library or
+change IVIM or the general local-file importer. The original ZIP
 can be downloaded from OSF from either the library or the viewer.
 
 ## What opens
@@ -17,15 +18,14 @@ viewer intentionally does not load them.
 - Dynamic series: 65 timepoints, each 256 × 256 × 16, 1 × 1 × 5 mm.
 - Six separate VFA input stacks: 5°, 10°, 15°, 20°, 25°, 30°.
 - Native DICOM rows/columns and increasing LPS z slices, no reorientation,
-  registration, interpolation, normalization, smoothing, or fitted maps.
+  registration, interpolation, normalization or smoothing of the source images.
 - Native unsigned 12-bit samples in 16-bit explicit-VR little-endian DICOM;
   DICOM stored-bit decoding and declared linear scaling are applied.
 - Slice and acquisition navigation, multiview, windowing, voxel and ROI measurements,
   and session-only saved voxels. Plots and CSVs use header elapsed seconds for the
   dynamic series and degrees for VFA, and omit acquisitions that are not loaded.
-- VFA is input inspection/QA, **not T1 estimation**. No B1 map was identified.
-  No T1/B1 correction, AIF fitting, Ktrans, or other parameter maps are produced.
-  Supplied challenge R10/AIF are reference inputs, not computed viewer results.
+- VFA images are inputs, not T1 or B1 maps. The analysis below can estimate T1.
+  The published AIF is an input, not a result; the published R10 map is not used.
 
 ## Public transport, integrity and limits
 
@@ -100,12 +100,55 @@ The public generation code uses `dt = 4.8/60` minutes for its forward model:
 
 Its plotting vector uses endpoint-inclusive `linspace(0, dt*N, N)`, which is
 another reason not to infer a quantitative time vector from a plotted axis.
-This viewer labels the clocks separately and performs no kinetic fitting.
+The viewer labels the clocks separately. Kinetic fitting uses the explicit
+generation grid `sample_index × 4.8 s`, not the plot or the DICOM clock.
 VFA acquisition clock times are not presented as DCE elapsed time.
 
 Dynamic header TR/TE/flip are 3.8 ms / 1.81 ms / 25°.
 VFA header TR/TE are 4.43 ms / 2.1 ms. The guideline's rounded dynamic TE
 is 1.8 ms; the UI retains the actual 1.81 ms header value.
+
+## Browser analysis
+
+Open **Analyze** in the P1 viewer. Choose a selected voxel, voxelwise ROI,
+or whole dataset. VFA-only runs the six-angle OSIPY linear T1 estimator.
+For a kinetic run choose Tofts, Extended Tofts, Patlak, 2CXM or 2CUM and
+SPGR or linear signal-to-concentration conversion. The pinned **OSIPY 0.1.4**
+public APIs run inside a **Pyodide 0.27.7** Web Worker, without a server.
+
+- P1's first five dynamics are baseline, and its documented relaxivity is
+  3.9 mM⁻¹s⁻¹. Use the fixed DICOM TRs and flip angles above. The generation
+  [script](https://github.com/OSIPI/TF6.2_DCE-DSC-MRI_Challenges/blob/21011076eea84f86e60e2b0ca99103e4c0041127/DRO_Production/main.py)
+  creates the P1 VFA and dynamic inputs from the same synthetic R10 grid.
+  The worker validates the hash-pinned source geometry and analysis checks
+  the origins and spacing match before combining series. This is not a
+  general rule for pairing arbitrary DICOM series.
+- The [published P1 AIF](https://github.com/OSIPI/TF6.2_DCE-DSC-MRI_Challenges/blob/21011076eea84f86e60e2b0ca99103e4c0041127/additionalDROData/NIfTI/Synthetic_P1/AIF.txt)
+  has 65 plasma concentration samples. Fetch fixed bytes and verify SHA-256
+  `fc0793a4328723cc336c3f27384211756678368251617cf3f5b937e0b6f19b1a`.
+  Preserve the published baseline noise (including negative values). There
+  is no AIF estimation, smoothing, B1 correction or correction for T2\*.
+  Dose and administration rate are not inferred.
+- The worker preserves OSIPY's T1/kinetic quality masks, keeps invalid maps
+  as NaN, and excludes unusable inputs and flat concentration curves before
+  kinetic fitting. A voxel whose estimate lies on one of OSIPY's model
+  bounds (for example `ve = 1`, `PS = 50` or `vp = 0`) is treated as not
+  converged: it stays out of the kinetic validity mask and its maps, and the
+  panel and report give the number of voxels excluded this way. The conversion retains OSIPY's built-in nonnegative tissue
+  concentration handling. The linear conversion is an approximation, not
+  interchangeable with SPGR. The models have different assumptions; running
+  them on P1 is not evidence that each is an appropriate model for the tissue.
+- Unloaded source volumes are fetched on demand for the run, up to about
+  151 MB of public DICOM data for a kinetic run. Reuse already loaded volumes
+  from the active series without detaching the viewer buffers. Scope signals
+  are transferred to the worker, which fits batches of 256 voxels; batch size
+  limits temporary Python work, not total voxels. Browser memory and runtime
+  still vary. Cancel stops preparation or terminates the fitting worker.
+- Native overlays, NIfTI maps and masks, and a provenance report are available
+  on completion. Single-voxel kinetic runs also export a concentration CSV
+  on the fitting grid; this is separate from the viewer's raw-signal CSV.
+  Results are session-only. This workflow does not support Look–Locker,
+  which requires different data with inversion times, or fitting other DCE scans.
 
 ## Attribution
 

@@ -29,28 +29,36 @@ The visual catalog has three sections:
   The Fritz-Hansen alias is folded, and repeated shared IDs count once globally.
   Per-modality counts use the same rule within that modality; shared IDs mean the
   modality subtotals are not additive. These IDs are not 36 independent pipelines.
-- **Dashboard tools:** eight implemented workflow families covering import,
-  discovery, viewing, ROIs/masks, scan comparison, bookmarks, workspace files and
-  exports. Their count is separate from scientific methods. Viewer tools require
-  a saved compatible dataset; DICOM discovery is headers only.
+- **Dashboard tools:** workflow families covering import, discovery, viewing,
+  ROIs/masks, scan comparison, bookmarks, workspace files and exports. Their
+  count is separate from scientific methods. The IVIM viewer requires a saved
+  compatible dataset; [local DICOM preview](local-dicom-preview.md) opens
+  supported uncompressed MR stacks without saving them or enabling fitting.
+  The public [P1 viewer](dce-example.md#browser-analysis) is a separate dataset
+  with browser-local DCE fitting.
 - **Roadmap:** existing tracked work only, as inspected on 2026-11-17. The four
   open implementation PRs [#24](https://github.com/OSIPI/dashboard/pull/24),
   [#25](https://github.com/OSIPI/dashboard/pull/25),
   [#26](https://github.com/OSIPI/dashboard/pull/26) and
   [#27](https://github.com/OSIPI/dashboard/pull/27) are shown as in progress, not
-  available on main. DICOM decoding follows OHIF-41 in
-  [#23](https://github.com/OSIPI/dashboard/issues/23), and contrast administration
-  follows [#12](https://github.com/OSIPI/dashboard/issues/12). Priorities reflect
+  available on main in that snapshot. Local native DICOM viewing implements
+  the initial support described by OHIF-41 in
+  [#23](https://github.com/OSIPI/dashboard/issues/23); compressed and
+  multiframe objects remain unsupported. Contrast administration follows
+  [#12](https://github.com/OSIPI/dashboard/issues/12). Priorities reflect
   the linked backlog, not release commitments or dates. Library-only methods
   without an agreed tracking item are not automatically called planned.
 
-The five dashboard scientific entries are **two IVIM models plus three fitting
+The IVIM dashboard scientific entries are **two models plus three fitting
 strategies**, not five complete analysis workflows. Each has a **Try browser
 demo** action that selects the requested model or strategy without starting a
 fit. The demo uses synthetic inputs. **Open scan analysis** opens the Analyze
 inspector for a saved scan. Shared-tool links similarly select the relevant
 inspector where applicable; they do not execute analysis, edit ROIs or export
-anything automatically. Unrecognized query options are ignored.
+anything automatically. The eight DCE entries exposed in the P1 workflow are
+five kinetic models, two concentration conversions, and VFA T1 mapping. Their
+**Open P1 analysis** links select the requested method without starting a fit.
+Look–Locker remains library only. Unrecognized query options are ignored.
 
 Registry data lives in `frontend/src/lib/osipy-capabilities.ts`; dashboard/tool
 and roadmap metadata lives in `frontend/src/lib/catalog-progress.ts`. Both are
@@ -75,7 +83,8 @@ without fixed fit-size caps on voxels, signal samples or result-map memory.
 Time and memory still depend on the scan, fitter and device. The historical
 single-voxel demo evidence does not establish full-scan performance. The browser
 viewer is separate from the bounded synthetic-signal demo and from dataset
-import validation. DCE, DSC and ASL are not enabled browser analysis workflows.
+import validation. DCE browser analysis is specific to the pinned P1 reference;
+DSC and ASL are not enabled browser analysis workflows.
 The running backend's `/catalog` remains authoritative for the actual local
 engine's advertised capabilities/version. This static page neither connects to
 that endpoint nor enables additional methods.

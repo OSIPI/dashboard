@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Header from '$lib/components/ui/Header.svelte';
 	import SeriesBrowser from '$lib/components/viewer/SeriesBrowser.svelte';
 	import ViewerPanel from '$lib/components/viewer/ViewerPanel.svelte';
@@ -9,6 +10,8 @@
 	import SavedVoxels from '$lib/components/viewer/SavedVoxels.svelte';
 	import SignalPanel from '$lib/components/viewer/SignalPanel.svelte';
 	import WorkspaceGrid from '$lib/components/viewer/WorkspaceGrid.svelte';
+	import DceAnalysisPanel from '$lib/components/viewer/DceAnalysisPanel.svelte';
+	import type { ImageOverlay } from '$lib/analysis';
 	import { DEFAULT_LAYOUT, parseLayout } from '$lib/layout-preferences';
 	import { persistedPreference } from '$lib/persisted-preference.svelte';
 	import { DCE_COMMIT, DCE_HASHES, DCE_ORIGINAL, DCE_VFA } from '$lib/imports/dce-catalog';
@@ -20,7 +23,11 @@
 	import { autoWindow, defaultDisplay, replaceActiveVolume, type Display } from '$lib/workspace';
 
 	const panels = ['Image', 'Controls', 'Series', 'Inspector'] as const;
-	const preferences = persistedPreference('osipy.viewer.dce.layout', { ...DEFAULT_LAYOUT }, parseLayout);
+	const preferences = persistedPreference(
+		'osipy.viewer.dce.layout',
+		{ ...DEFAULT_LAYOUT },
+		parseLayout
+	);
 	const layout = $derived(preferences.current);
 	let kind = $state<DceRequest['kind']>('dynamic');
 	let dataset = $state<Dataset>();
@@ -33,6 +40,8 @@
 	let message = $state('');
 	let showData = $state(false);
 	let roiOpen = $state(true);
+	let analysisOpen = $state(false);
+	let overlay = $state.raw<ImageOverlay>();
 	let error = $state('');
 	let progress = $state<{ index: number; count: number; kind: DceRequest['kind'] }>();
 	let controller: AbortController | undefined;
@@ -71,9 +80,17 @@
 	});
 
 	onMount(() => {
+		if (page.url.searchParams.get('panel') === 'Analyze') void openAnalysis();
 		selectVolume(0);
 		return () => controller?.abort();
 	});
+
+	async function openAnalysis() {
+		analysisOpen = true;
+		layout.panel = 'Inspector';
+		await tick();
+		document.getElementById('dce-analysis')?.scrollIntoView({ block: 'nearest' });
+	}
 
 	async function run(
 		action: (signal: AbortSignal) => Promise<void>,
@@ -204,8 +221,7 @@
 		if (volumes[index]) {
 			supersedeSelection();
 			toggle();
-		}
-		else
+		} else
 			void run(
 				async (signal) => {
 					await ensure({ kind, index }, signal);
@@ -251,7 +267,7 @@
 	<title>DCE Viewer | OSIPY Dashboard</title>
 	<meta
 		name="description"
-		content="Inspect public OSIPI synthetic P1 DCE timepoints and VFA flip angles in the shared viewer."
+		content="Inspect public OSIPI synthetic P1 data and run DCE fitting with OSIPY in the browser."
 	/>
 </svelte:head>
 
@@ -262,7 +278,8 @@
 	<a class="button button-outline" href={resolve('/')}>Datasets</a>
 	<span class="badge">{expected} {kind === 'dynamic' ? 'timepoints' : 'flip angles'}</span>
 	<span class="badge">16 slices</span>
-	<span class="badge ml-auto">Public reference · no fitting</span>
+	<button class="button button-outline" disabled={!dataset} onclick={openAnalysis}>Analyze</button>
+	<span class="badge ml-auto">Public reference</span>
 </Header>
 
 <main
@@ -317,11 +334,11 @@
 		<nav class="flex shrink-0 min-[900px]:hidden" aria-label="Workspace panels">
 			{#each panels as name (name)}
 				<button
-						class="button h-11 flex-1 px-2 text-xs {layout.panel === name
+					class="button h-11 flex-1 px-2 text-xs {layout.panel === name
 						? 'button-primary'
 						: 'button-ghost'}"
-						aria-pressed={layout.panel === name}
-						onclick={() => (layout.panel = name)}>{name}</button
+					aria-pressed={layout.panel === name}
+					onclick={() => (layout.panel = name)}>{name}</button
 				>
 			{/each}
 		</nav>
@@ -391,10 +408,13 @@
 				<ViewerPanel
 					dataset={imageDataset}
 					{volumes}
-					bind:active={() => active, (index) => {
-						supersedeSelection();
-						active = index;
-					}}
+					bind:active={
+						() => active,
+						(index) => {
+							supersedeSelection();
+							active = index;
+						}
+					}
 					{selected}
 					{slice}
 					{x}
@@ -407,6 +427,7 @@
 					bind:gridLayout={layout.gridLayout}
 					bind:tool
 					roi={region}
+					{overlay}
 					onroi={(points, z, rectangle) => session.draw(points, z, rectangle)}
 					onundo={() => session.undo()}
 					onslice={(value) => (slice = value)}
@@ -474,7 +495,19 @@
 						bind:valuesOpen={layout.signalValuesOpen}
 						onselect={(index) => selectVolume(index)}
 						onerror={(text) => (message = text)}
-						onanalysis={() => {}}
+						onanalysis={openAnalysis}
+					/>
+					<DceAnalysisPanel
+						dataset={imageDataset}
+						{kind}
+						{volumes}
+						{x}
+						{y}
+						{slice}
+						roiIndices={session.current?.indices ?? []}
+						initialMethod={page.url.searchParams.get('method') ?? undefined}
+						bind:open={analysisOpen}
+						onoverlay={(value) => (overlay = value)}
 					/>
 					<div
 						class="grid grid-cols-3 gap-1 rounded-lg border bg-card p-1"
@@ -552,7 +585,8 @@
 							</p>
 							<p class="text-muted-foreground">
 								Elapsed time is from the DICOM headers, not the nominal 4.8 s simulation interval.
-								VFA is a separate series of inputs, not a T1 or B1 map. No fitting is performed.
+								Analyze uses the nominal simulation interval with the published AIF. VFA is a
+								separate series of inputs for T1 estimation; no B1 correction is applied.
 							</p>
 							<a class="button button-outline min-h-11" href={DCE_ORIGINAL} rel="noreferrer"
 								>Download ZIP from OSF · 201 MB</a
