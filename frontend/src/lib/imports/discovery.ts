@@ -1,4 +1,4 @@
-import { parseDicom } from 'dicom-parser';
+import { dicomPreviewIssue, readDicomHeader } from './local-dicom';
 import { readSidecar } from './nifti';
 import { validDate, type ScanMetadata, type ValidationIssue } from './scan';
 import { diagnosticOperation, diagnosticError } from '$lib/diagnostics';
@@ -13,6 +13,8 @@ export type Candidate = {
 	image?: File;
 	bval?: File;
 	bvec?: File;
+	dicomFiles?: File[];
+	dicomUnsupported?: string;
 	fileCount: number;
 	details: Record<string, string>;
 };
@@ -72,7 +74,6 @@ async function indexFiles(
 	files: File[],
 	signal?: AbortSignal
 ): Promise<{ candidates: Candidate[]; issues: ValidationIssue[] }> {
-	if (files.length > 5000) throw new Error('Select at most 5,000 files per discovery batch.');
 	const paths = new Map<string, File>();
 	for (const file of files) {
 		const path = filePath(file);
@@ -183,9 +184,7 @@ async function indexFiles(
 		const magic = String.fromCharCode(...prefix.slice(128, 132)) === 'DICM';
 		if (!magic && !/\.(dcm|ima)$/i.test(file.name)) continue;
 		try {
-			const ds = parseDicom(new Uint8Array(await file.slice(0, 4 * 1024 * 1024).arrayBuffer()), {
-				untilTag: 'x7fe00010'
-			});
+			const ds = await readDicomHeader(file);
 			const studyId = ds.string('x0020000d'),
 				seriesId = ds.string('x0020000e');
 			if (!studyId || !seriesId) throw new Error('Missing study or series UID');
@@ -194,6 +193,8 @@ async function indexFiles(
 			const existing = dicomGroups.get(key);
 			if (existing) {
 				existing.fileCount++;
+				existing.dicomFiles?.push(file);
+				existing.dicomUnsupported ??= dicomPreviewIssue(ds);
 				continue;
 			}
 			const rawDate = ds.string('x00080022') || ds.string('x00080020') || '';
@@ -207,6 +208,8 @@ async function indexFiles(
 				name,
 				path: filePath(file),
 				fileCount: 1,
+				dicomFiles: [file],
+				dicomUnsupported: dicomPreviewIssue(ds),
 				metadata: {
 					subject,
 					study: studyId,
@@ -215,13 +218,7 @@ async function indexFiles(
 					technique: 'Unassigned',
 					coordinateFrame: ds.string('x00200052') || ''
 				},
-				issues: [
-					{
-						severity: 'info',
-						message:
-							'DICOM series discovered from headers. Convert to NIfTI + b-values with a validated converter to open the diffusion data; DICOM pixels are not decoded here.'
-					}
-				],
+				issues: [],
 				details: {
 					'Study UID': studyId,
 					'Series UID': seriesId,
@@ -233,10 +230,11 @@ async function indexFiles(
 				}
 			};
 			dicomGroups.set(key, candidate);
-		} catch {
+		} catch (error) {
+			if (error instanceof DOMException && error.name === 'AbortError') throw error;
 			issues.push({
 				severity: 'warning',
-				message: `DICOM header could not be indexed: ${filePath(file)}. Headers must be readable within 4 MiB.`
+				message: `DICOM header could not be indexed: ${filePath(file)}. File must be DICOM Part 10 with readable pre-pixel metadata within 4 MiB; deflated datasets are unsupported.`
 			});
 		}
 	}

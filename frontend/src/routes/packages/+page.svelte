@@ -7,6 +7,7 @@
 	import { collections, contributions } from '$lib/contributions';
 	import { dashboardTools, catalogRoadmap, progressSnapshotDate } from '$lib/catalog-progress';
 	import { DCE_REFERENCE_QUERY } from '$lib/imports/dce-catalog';
+	import { DCE_METHODS } from '$lib/dce-fit';
 	import {
 		capabilitySnapshotDate,
 		capabilitySource,
@@ -60,9 +61,9 @@
 			detail: 'Unique IDs · aliases counted once'
 		},
 		{
-			value: IVIM_MODELS.length + IVIM_METHODS.length,
+			value: IVIM_MODELS.length + IVIM_METHODS.length + DCE_METHODS.length,
 			label: 'Dashboard methods',
-			detail: `${IVIM_MODELS.length} IVIM models · ${IVIM_METHODS.length} strategies`
+			detail: `${IVIM_MODELS.length + IVIM_METHODS.length} IVIM · ${DCE_METHODS.length} DCE`
 		},
 		{
 			value: dashboardTools.length,
@@ -223,6 +224,9 @@
 							</div>
 							<ul class="divide-y">
 								{#each group.methods as method (method)}
+									{@const dce =
+										section.id === 'DCE' && DCE_METHODS.some((value) => value === method)}
+									{@const available = section.dashboard || dce}
 									<li>
 										<details class="group">
 											<summary
@@ -231,13 +235,13 @@
 												<span class="min-w-0">{methodDescriptions[method].label}</span>
 												<span class="ml-auto flex shrink-0 items-center gap-2">
 													<span
-														class="badge whitespace-nowrap {section.dashboard
+														class="badge whitespace-nowrap {available
 															? 'border-selection/30 bg-selection-surface text-selection'
 															: 'text-muted-foreground'}"
-														title={section.dashboard
+														title={available
 															? 'Available in the dashboard'
 															: 'Implemented in OSIPY; not yet exposed as a dashboard workflow'}
-														>{section.dashboard ? 'In dashboard' : 'Library only'}</span
+														>{available ? 'In dashboard' : 'Library only'}</span
 													>
 													<ChevronDownIcon
 														class="size-3.5 shrink-0 text-muted-foreground group-open:rotate-180"
@@ -263,6 +267,13 @@
 													<p class="text-xs text-muted-foreground">
 														Demo uses synthetic signals; scan analysis needs a saved IVIM dataset.
 													</p>
+												{:else if dce}
+													<a
+														class="button button-outline min-h-11 text-xs"
+														href={`${resolve('/viewer')}${DCE_REFERENCE_QUERY}&${new URLSearchParams({ panel: 'Analyze', method })}`}
+													>
+														Open P1 analysis
+													</a>
 												{/if}
 												<a
 													class="inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground underline underline-offset-4"
@@ -401,14 +412,14 @@
 					OSIPY {capabilityVersion} registry snapshot · {capabilitySnapshotDate}. Method counts use
 					distinct IDs, folding the Fritz-Hansen alias and counting repeated shared IDs once. A
 					shared method can appear in multiple modality lists; counts are not distinct scientific
-					algorithms or complete workflows. The five dashboard method entries are two models plus
-					three fit strategies, not five independent pipelines.
+					algorithms or complete workflows. Dashboard entries include models, fit strategies,
+					conversions and T1 mapping, not separate analysis pipelines.
 				</p>
 				<p>
-					The IVIM viewer offers browser fitting for a voxel, ROI or whole dataset without a
-					fixed fit-size cap. Runtime depends on the scan and device. Recorded comparisons cover
-					six synthetic single-voxel fits, not whole-scan performance. DCE, DSC and ASL methods
-					are library only; the public DCE example supports viewing, not fitting.
+					The IVIM viewer offers browser fitting for a voxel, ROI or whole dataset without a fixed
+					fit-size cap. Runtime depends on the scan and device. Recorded comparisons cover six
+					synthetic single-voxel fits, not whole-scan performance. DCE analysis is specific to the
+					public P1 reference. Look–Locker, DSC and ASL methods are library only.
 				</p>
 				<p>
 					Registry and roadmap data are curated snapshots, not live engine/GitHub connections.

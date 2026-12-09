@@ -1,47 +1,18 @@
 import type { BrowserIvimRequest, BrowserIvimWorkerResponse } from './browser-ivim';
 import type { BrowserIvimResult } from './browser-ivim';
 import { OSIPY_VERSION, PYODIDE_VERSION } from './browser-ivim';
-
-type Pyodide = {
-	loadPackage: (packages: string | string[]) => Promise<void>;
-	runPythonAsync: (code: string) => Promise<unknown>;
-	globals: { set: (name: string, value: unknown) => void; delete: (name: string) => void };
-};
+import { loadBrowserPython } from './browser-python';
 
 const scope = self as unknown as {
 	onmessage: ((event: MessageEvent<{ jobId: number; request: BrowserIvimRequest }>) => void) | null;
 	postMessage: (message: BrowserIvimWorkerResponse) => void;
 };
-const PYODIDE_BASE = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
-const OSIPY_WHEEL =
-	'https://files.pythonhosted.org/packages/14/f7/580e8c8337f1164b0b48e8cdcfaf7405ec8db7bc14d76484a1dbc7c51e53/osipy-0.1.4-py3-none-any.whl';
-
-let runtime: Promise<Pyodide> | undefined;
-
-async function loadRuntime(): Promise<Pyodide> {
-	if (!runtime) {
-		runtime = (async () => {
-			const { loadPyodide } = (await import(/* @vite-ignore */ `${PYODIDE_BASE}pyodide.mjs`)) as {
-				loadPyodide: (options: { indexURL: string }) => Promise<Pyodide>;
-			};
-			const pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
-			await pyodide.loadPackage(['numpy', 'micropip']);
-			pyodide.globals.set('osipy_wheel_url', OSIPY_WHEEL);
-			await pyodide.runPythonAsync(`
-import micropip
-await micropip.install(osipy_wheel_url, deps=False)
-del osipy_wheel_url
-`);
-			return pyodide;
-		})();
-	}
-	return runtime;
-}
+let runtime: ReturnType<typeof loadBrowserPython> | undefined;
 
 scope.onmessage = async (event: MessageEvent<{ jobId: number; request: BrowserIvimRequest }>) => {
 	const { jobId, request } = event.data;
 	try {
-		const pyodide = await loadRuntime();
+		const pyodide = await (runtime ??= loadBrowserPython());
 		scope.postMessage({ jobId, phase: 'ready' } satisfies BrowserIvimWorkerResponse);
 		pyodide.globals.set('request_json', JSON.stringify(request));
 		const resultJson = await pyodide.runPythonAsync(`

@@ -11,9 +11,9 @@ export const dashboardTools = [
 	},
 	{
 		id: 'discovery',
-		label: 'Discover BIDS & DICOM series',
+		label: 'Discover BIDS & view local DICOM',
 		description:
-			'Browse subjects and series locally. Local DICOM discovery reads headers; general pixel decoding is not available.',
+			'Browse local data and preview native slices from supported uncompressed classic MR DICOM series. Viewing only; no DICOM fitting.',
 		action: 'Browse local data',
 		destination: 'library'
 	},
@@ -28,7 +28,7 @@ export const dashboardTools = [
 		id: 'dce-example',
 		label: 'Explore the synthetic DCE example',
 		description:
-			'Inspect verified DICOM timepoints and six VFA inputs in the shared viewer. Browse slices, plot voxel or ROI signals, export CSV, or download the original ZIP. No DCE fitting or T1/B1 maps.',
+			'Inspect pinned DICOM timepoints and six VFA inputs. Estimate T1 and fit five kinetic models in the browser using the published P1 AIF. No B1 correction or general DCE import.',
 		action: 'Open DCE example',
 		destination: 'dce-example'
 	},
@@ -119,17 +119,6 @@ export const catalogRoadmap = [
 		tracking: 'PR #27',
 		url: 'https://github.com/OSIPI/dashboard/pull/27',
 		note: 'Implementation awaiting review and merge'
-	},
-	{
-		id: 'dicom-pixels',
-		label: 'DICOM image decoding',
-		description: 'Extend header discovery to supported pixel decoding and transfer syntaxes.',
-		modality: 'Shared tools',
-		status: 'Planned',
-		priority: 'P2',
-		tracking: 'OHIF-41 · issue #23',
-		url: 'https://github.com/OSIPI/dashboard/issues/23',
-		note: 'Backlog item; no delivery date agreed'
 	},
 	{
 		id: 'contrast',

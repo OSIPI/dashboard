@@ -32,3 +32,30 @@ No code edits or application tests; only console error was unrelated favicon.ico
 
 2026-12-02 — OpenCode — Local main integration: selectively applied DCE commit 7a21177411b0204cf8a577a1176f44d782117ce0 onto main baseline 143c12c6e927e16bbd8ebbf95387b493399be4af, preserving main's changelog and excluding unrelated feature-branch history. Added only the required catalog entry/link for the viewing-only DCE example; staged scope and whitespace checked, no tests or remote verification.
 Focused TypeScript compilation (DCE/catalog) and Svelte client compilation (DCE/home/packages) passed on the integrated main tree with zero Svelte warnings; no application tests or broad build ran.
+
+2026-12-02 — OpenCode — Moved Synthetic P1 into the main dataset library and shared `/viewer` workspace, removed the detached banner, and exposed the public OSF archive in both places. Headless preview opened the library entry and displayed the first verified volume from official OSIPI GitHub; no application tests, commit, or deployment.
+
+2026-12-02 — OpenCode — Scoped fuller DCE viewer reuse: series labels, chart/CSV, and fitting currently assume IVIM b-values. A modality-specific acquisition axis can reuse the workspace without treating DCE timing or VFA angles as diffusion inputs; no application changes made in this iteration.
+
+2026-12-02 — OpenCode — Reused the IVIM viewer components for DCE series, imaging/cine, voxel/ROI signals and exports, with verified elapsed seconds or separate VFA angles and no IVIM fitting. Local headless preview showed dynamic timepoints 1–2 and the first VFA input on the correct axes; full-series transfer and application tests were not run. No deployment.
+
+2026-12-07 · OpenCode · Verified the catalog/DCE work was already on GitHub main, backed up all branch tips and extra worktree notes/artifacts, then removed 15 approved remote branches and the extra worktree. Preserved unpublished main work; no capability change or issue update.
+
+2026-12-07 · OpenCode · Updated and verified issue #38’s IVIM row to feature the acquired Zenodo TF2.4 brain reference dataset, distinct from the synthetic single-voxel comparison. No runtime tests performed.
+
+2026-12-07 · OpenCode · Confirmed from source that the 4,096-voxel and 1,048,576-sample browser IVIM caps are dashboard guardrails, not Pyodide limits. Local Python supports dataset scope; browser whole-scan fitting remains unverified.
+
+2026-12-07 · OpenCode · Removed fixed browser IVIM fit-size caps, kept input checks/cancellation, and switched voxel detail to on-demand reconstruction from existing maps. Local viewer returned HTTP 200; Svelte check reported 10 errors in the separate DCE/IVIM workspace edits, none in changed fitting files. Updated #38 as unpublished; no full-scan fit or application tests run.
+
+2026-12-07 · OpenCode · Recorded the repository-wide no-arbitrary-workload-caps policy in AGENTS.md, with streaming/chunking, cancellation, and documented validation and safety exceptions. Documentation only; no runtime limits changed in this iteration.
+
+2026-12-07 · OpenCode · Fixed viewer typing, stale DCE selections, DCE layout persistence, and silent cancellation when switching from an active IVIM fit. Chunked browser map preparation and finalization; `bun run check` passed with no diagnostics. No local application tests run.
+2026-12-07 · OpenCode · Pushed the reviewed workspace and preceding windowing fix; verified `OSIPI/dashboard` main at e28c439. Deployment outcome not checked.
+
+2026-12-07 · OpenCode · Implemented OHIF-41 local classic MR DICOM preview with native little-endian decoding, geometry validation, slice navigation/windowing, and on-demand worker decoding; documented formats and updated #38 as unpublished. Svelte check passed with zero diagnostics; local library returned HTTP 200. No imaging run or application tests performed.
+
+2026-12-07 · OpenCode · Inspected OSIPY 0.1.4 DCE APIs and the pinned P1 challenge inputs: five kinetic models, two signal conversions, VFA and Look–Locker; verified the published AIF has 65 entries, and identified the separate R10 reference and need to validate geometry before use. No implementation or fitting run in this investigation.
+
+2026-12-07 · OpenCode · Implemented P1 browser DCE analysis for five kinetic models, two conversions and VFA T1, with checksum-pinned AIF, cancellable batch processing, maps and exports. Updated catalog and #38 as unpublished. Svelte check and Python syntax passed; viewer and worker module responded locally. No fit or application tests run.
+
+2026-12-07 · OpenCode · Created a six-slide PowerPoint on IVIM, P1 DCE fitting, DICOM preview, catalog coverage, and verification next steps. Reviewed six Quick Look renders and checked the PPTX ZIP/XML and speaker notes; no application work or tests performed.

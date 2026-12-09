@@ -159,7 +159,7 @@
 	<div>
 		<h2 class="text-xl font-semibold tracking-tight">OSIPI Synthetic P1 · Visit 1</h2>
 		<p class="mt-2 text-sm text-muted-foreground">
-			DCE time series and VFA inputs · Public source · Viewing only
+			DCE time series and VFA inputs · Public source · Browser fitting
 		</p>
 		<div class="mt-3 flex flex-wrap items-center gap-x-4">
 			<a
@@ -211,8 +211,8 @@
 								Import an MRI dataset
 							</h1>
 							<p class="mt-5 max-w-md text-sm leading-6 text-muted-foreground">
-								Load NIfTI images with b-values for IVIM viewing. Discover acquisitions in BIDS or
-								DICOM folders; DICOM pixel data is not decoded.
+								Load NIfTI with b-values for IVIM or browse BIDS folders. Preview pixels from
+								supported local DICOM MR series without uploading files.
 							</p>
 						</div>
 						<div class="relative mt-9 flex flex-wrap items-center gap-4">
