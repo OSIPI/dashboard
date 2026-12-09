@@ -6,7 +6,12 @@
 	import type { Dataset } from '$lib/ivim';
 	import { voxelIndex } from '$lib/ivim';
 	import type { AnalysisClient } from '$lib/analysis-client.svelte';
-	import { commonFitParameters, compatibleFitResults, type FitResult } from '$lib/analysis';
+	import {
+		commonFitParameters,
+		compatibleFitResults,
+		type FitJob,
+		type FitResult
+	} from '$lib/analysis';
 	import { download } from '$lib/workspace';
 	import { niftiBytes } from '$lib/nifti-export';
 	let {
@@ -25,7 +30,8 @@
 		openPanel = $bindable(true),
 		onopen,
 		onengine,
-		onselect
+		onselect,
+		oninspect
 	}: {
 		client: AnalysisClient;
 		dataset: Dataset;
@@ -43,6 +49,7 @@
 		onopen: () => void;
 		onengine: (engine: 'browser' | 'local') => void;
 		onselect: (id: string, strategy: string) => void;
+		oninspect: (job: FitJob) => void;
 	} = $props();
 	const running = $derived(
 		client.runs.find((r) => ['pending', 'running', 'cancelling'].includes(r.state))
@@ -299,7 +306,7 @@
 						</p>{/if}{#if job.state === 'completed'}<button
 							class="mt-1 underline"
 							disabled={job.sourceHash !== dataset.sha256}
-							onclick={() => client.loadResult(job, dataset)}>Inspect result</button
+							onclick={() => oninspect(job)}>Inspect result</button
 						>{/if}{#if ['completed', 'failed', 'cancelled'].includes(job.state)}<button
 							class="mt-1 ml-3 underline"
 							disabled={job.state === 'completed' &&
