@@ -49,10 +49,7 @@
 				width
 			);
 			const value = invert ? 255 - gray : gray;
-			const [r, g, b] = compositePixel(value, overlay, sourceIndex);
-			image.data[i * 4] = r;
-			image.data[i * 4 + 1] = g;
-			image.data[i * 4 + 2] = b;
+			compositePixel(value, overlay, sourceIndex, image.data, i * 4);
 			image.data[i * 4 + 3] = 255;
 			if (roi?.mask[sourceIndex])
 				for (let channel = 0; channel < 3; channel++)

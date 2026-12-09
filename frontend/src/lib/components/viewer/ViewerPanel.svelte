@@ -23,6 +23,7 @@
 	import {
 		INPUT_ACTIONS,
 		defaultInputPreferences,
+		nextOpenVolume,
 		stepIndex,
 		readInputPreferences,
 		shortcutKey,
@@ -563,7 +564,8 @@
 						onvolumestep={onvolume
 							? (delta) => {
 									active = index;
-									onvolume?.(stepIndex(index, delta, dataset.dimensions[3]));
+									const next = nextOpenVolume(index, delta, dataset.dimensions[3], selected);
+									if (next !== index) onvolume?.(next);
 								}
 							: undefined}
 						onshortcut={(event) => shortcut(event, index)}

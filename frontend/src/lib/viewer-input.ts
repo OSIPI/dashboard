@@ -90,3 +90,34 @@ export function wheelSteps(
 export function stepIndex(current: number, delta: number, count: number): number {
 	return Math.max(0, Math.min(count - 1, current + delta));
 }
+
+type WheelLike = Pick<WheelEvent, 'ctrlKey' | 'metaKey' | 'deltaMode' | 'deltaY'>;
+/**
+ * Ctrl/⌘ + wheel steps volumes. Chromium and Firefox report trackpad pinch as a
+ * wheel event with ctrlKey and fractional pixel deltas, so those stay zoom; a
+ * physical Ctrl + wheel notch reports whole pixels or lines. ⌘ is never a pinch.
+ */
+export function isVolumeWheel(event: WheelLike): boolean {
+	if (event.metaKey) return true;
+	return event.ctrlKey && (event.deltaMode !== 0 || Number.isInteger(event.deltaY));
+}
+/**
+ * Next volume in `direction` from `current` that is not already open in another
+ * pane, so stepping one pane never collides with its neighbours. Stays put at the ends.
+ */
+export function nextOpenVolume(
+	current: number,
+	delta: number,
+	count: number,
+	open: readonly number[]
+): number {
+	const direction = Math.sign(delta);
+	let target = current;
+	for (let moved = 0; moved < Math.abs(delta); moved++) {
+		let next = target + direction;
+		while (next >= 0 && next < count && next !== current && open.includes(next)) next += direction;
+		if (next < 0 || next >= count) break;
+		target = next;
+	}
+	return target;
+}

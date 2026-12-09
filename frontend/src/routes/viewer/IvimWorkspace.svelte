@@ -248,7 +248,7 @@
 		fitResult &&
 			analysis.map !== 'none' &&
 			fitResult.maps[analysis.map] &&
-			analysis.maximum > analysis.minimum
+			(analysis.maximum > analysis.minimum || analysis.mapDisplay === 'standalone')
 			? {
 					values: fitResult.maps[analysis.map],
 					valid: fitResult.maps.Valid,

@@ -12,7 +12,7 @@
 	import { autoWindow, zoomAtPointer, type Display, type WindowRegion } from '$lib/workspace';
 	import { dragWindow } from '$lib/windowing';
 	import { on } from 'svelte/events';
-	import { wheelSteps, type WheelAccumulator } from '$lib/viewer-input';
+	import { isVolumeWheel, wheelSteps, type WheelAccumulator } from '$lib/viewer-input';
 	import type { ImageOverlay } from '$lib/analysis';
 	import type { ViewerTool, PixelPoint, RoiOverlay } from '$lib/roi';
 	let {
@@ -165,7 +165,7 @@
 				event.stopPropagation();
 				const bounds = layer.getBoundingClientRect();
 				onactivate();
-				if ((event.ctrlKey || event.metaKey) && onvolumestep) {
+				if (onvolumestep && isVolumeWheel(event)) {
 					// One volume per wheel notch: acquisitions are few, so skipping any would hide data.
 					const steps = wheelSteps(volumeWheel, event.deltaY * unit, performance.now(), 1);
 					if (steps) onvolumestep(steps);
@@ -477,6 +477,7 @@
 	>
 	<PixelInspection
 		{dataset}
+		{overlay}
 		{volume}
 		{slice}
 		{index}

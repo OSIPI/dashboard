@@ -298,24 +298,39 @@ export function predictIvim(b: number, p: Record<string, number>): number {
 		: p.S0 * ((1 - p.f) * Math.exp(-b * p.D) + p.f);
 }
 /**
- * RGB for one rendered voxel. Overlay mode blends the map color into the grayscale
- * image; standalone mode shows only the map, with voxels lacking a displayable
- * estimate left black so they cannot be mistaken for low parameter values.
+ * Write the RGB of one rendered voxel into `out` at `offset`. Overlay mode blends
+ * the map color into the grayscale image; standalone mode shows only the map, with
+ * voxels lacking a displayable estimate (or an unusable color range) left black so
+ * they cannot be mistaken for low parameter values or for anatomy. Writes in place
+ * because it runs once per rendered pixel.
  */
 export function compositePixel(
 	gray: number,
 	overlay: ImageOverlay | undefined,
-	index: number
-): [number, number, number] {
-	if (!overlay) return [gray, gray, gray];
-	const value = overlay.values[index];
-	const shown = Number.isFinite(value) && (overlay.showInvalid || overlay.valid[index] === 1);
-	if (!shown) return overlay.standalone ? [0, 0, 0] : [gray, gray, gray];
-	const color = overlayColor(value, overlay.minimum, overlay.maximum);
-	if (overlay.standalone) return color;
-	return color.map((channel) =>
-		Math.round(gray * (1 - overlay.opacity) + channel * overlay.opacity)
-	) as [number, number, number];
+	index: number,
+	out: Uint8ClampedArray | number[],
+	offset = 0
+): void {
+	let r = gray,
+		g = gray,
+		b = gray;
+	if (overlay) {
+		const value = overlay.values[index];
+		const shown =
+			overlay.maximum > overlay.minimum &&
+			Number.isFinite(value) &&
+			(overlay.showInvalid || overlay.valid[index] === 1);
+		if (shown) {
+			const [cr, cg, cb] = overlayColor(value, overlay.minimum, overlay.maximum);
+			const a = overlay.standalone ? 1 : overlay.opacity;
+			r = Math.round(gray * (1 - a) + cr * a);
+			g = Math.round(gray * (1 - a) + cg * a);
+			b = Math.round(gray * (1 - a) + cb * a);
+		} else if (overlay.standalone) r = g = b = 0;
+	}
+	out[offset] = r;
+	out[offset + 1] = g;
+	out[offset + 2] = b;
 }
 export function overlayColor(
 	value: number,

@@ -105,23 +105,31 @@ test('parameter maps render as an overlay or as a standalone volume', () => {
 		opacity: 0.5,
 		showInvalid: false
 	};
+	const px = (gray: number, overlay: ImageOverlay | undefined, index: number) => {
+		const out = new Uint8ClampedArray(8).fill(9);
+		compositePixel(gray, overlay, index, out, 4);
+		expect([...out.slice(0, 4)]).toEqual([9, 9, 9, 9]);
+		expect(out[7]).toBe(9);
+		return [...out.slice(4, 7)];
+	};
 	// No map: plain grayscale.
-	expect(compositePixel(100, undefined, 0)).toEqual([100, 100, 100]);
+	expect(px(100, undefined, 0)).toEqual([100, 100, 100]);
 	// Overlay blends the map color into the acquired image.
-	expect(compositePixel(100, map, 0)).toEqual([84, 51, 92]);
+	expect(px(100, map, 0)).toEqual([84, 51, 92]);
 	// Missing or invalid estimates keep the acquired image in overlay mode.
-	expect(compositePixel(100, map, 2)).toEqual([100, 100, 100]);
-	expect(compositePixel(100, map, 3)).toEqual([100, 100, 100]);
+	expect(px(100, map, 2)).toEqual([100, 100, 100]);
+	expect(px(100, map, 3)).toEqual([100, 100, 100]);
 	const standalone = { ...map, standalone: true };
 	// Standalone shows the full map color regardless of the image or opacity.
-	expect(compositePixel(100, standalone, 0)).toEqual([68, 1, 84]);
-	expect(compositePixel(7, standalone, 1)).toEqual([253, 231, 37]);
+	expect(px(100, standalone, 0)).toEqual([68, 1, 84]);
+	expect(px(7, standalone, 1)).toEqual([253, 231, 37]);
 	// Missing or invalid estimates are black, never the underlying anatomy.
-	expect(compositePixel(200, standalone, 2)).toEqual([0, 0, 0]);
-	expect(compositePixel(200, standalone, 3)).toEqual([0, 0, 0]);
-	expect(compositePixel(200, { ...standalone, showInvalid: true }, 3)).toEqual(
-		overlayColor(0.5, 0, 1)
-	);
+	expect(px(200, standalone, 2)).toEqual([0, 0, 0]);
+	expect(px(200, standalone, 3)).toEqual([0, 0, 0]);
+	expect(px(200, { ...standalone, showInvalid: true }, 3)).toEqual(overlayColor(0.5, 0, 1));
+	// An unusable color range shows nothing rather than falling back to anatomy.
+	expect(px(200, { ...standalone, minimum: 1, maximum: 1 }, 0)).toEqual([0, 0, 0]);
+	expect(px(200, { ...map, minimum: 1, maximum: 1 }, 0)).toEqual([200, 200, 200]);
 });
 
 test('simplified IVIM curve uses its fitted cutoff without inventing D*', () => {

@@ -4,6 +4,7 @@
 	import { displayGeometry, nativeToDisplay, sourceWorld } from '$lib/display-coordinates';
 	import type { Display } from '$lib/workspace';
 	import IvimImage from '../IvimImage.svelte';
+	import type { ImageOverlay } from '$lib/analysis';
 	let {
 		dataset,
 		volume,
@@ -11,6 +12,7 @@
 		y,
 		slice,
 		index,
+		overlay,
 		view,
 		magnification,
 		imageWidth,
@@ -24,6 +26,7 @@
 		y: number;
 		slice: number;
 		index: number;
+		overlay?: ImageOverlay;
 		view: Display;
 		magnification: number;
 		imageWidth: number;
@@ -69,6 +72,7 @@
 					center={view.center}
 					width={view.width}
 					invert={view.invert}
+					{overlay}
 					label="Magnified source slice, nearest-neighbor display"
 				/>
 			</div>
