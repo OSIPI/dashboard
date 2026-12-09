@@ -11,6 +11,8 @@ import {
 	compatibleFitResults,
 	commonFitParameters,
 	fitCurveAtVoxel,
+	inspectableResult,
+	type FitJob,
 	type FitResult
 } from '../src/lib/analysis';
 import { niftiBytes } from '../src/lib/nifti-export';
@@ -132,6 +134,31 @@ test('fit comparison requires native geometry, exact parameter semantics, and re
 	expect(fitCurveAtVoxel(a, 1)).toBeUndefined();
 	a.maps.Valid[0] = 0;
 	expect(fitCurveAtVoxel(a, 0)?.valid).toBe(false);
+});
+
+test('Inspect result opens the selected completed run for the open dataset only', () => {
+	const job = (id: string, state: FitJob['state'] = 'completed', sourceHash = dataset.sha256) =>
+		({
+			id,
+			datasetId: dataset.id,
+			sourceHash,
+			state,
+			progress: 1,
+			scope: 'dataset',
+			config: { model: 'biexponential', method: 'segmented', bThreshold: 200 },
+			startedAt: '2026-01-01T00:00:00Z'
+		}) satisfies FitJob;
+	const results = [fit('first'), fit('second'), fit('third')];
+	expect(inspectableResult(results, job('second'), dataset)?.id).toBe('second');
+	expect(inspectableResult(results, job('third'), dataset)?.id).toBe('third');
+	expect(inspectableResult(results, job('released'), dataset)).toBeUndefined();
+	expect(inspectableResult(results, job('second', 'failed'), dataset)).toBeUndefined();
+	expect(
+		inspectableResult(results, job('second', 'completed', 'b'.repeat(64)), dataset)
+	).toBeUndefined();
+	expect(
+		inspectableResult([fit('other', 'mm²/s', 'b'.repeat(64))], job('other'), dataset)
+	).toBeUndefined();
 });
 
 test('fit comparison keeps constant common parameters with a finite padded shared scale', () => {

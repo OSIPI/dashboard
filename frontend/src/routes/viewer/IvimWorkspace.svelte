@@ -12,6 +12,7 @@
 	import { DCE_REFERENCE_ID } from '$lib/imports/dce-catalog';
 	import { AnalysisClient } from '$lib/analysis-client.svelte';
 	import { BrowserAnalysisClient } from '$lib/browser-analysis-client.svelte';
+	import { inspectableResult, type FitJob } from '$lib/analysis';
 	import { retryUntilConnected } from '$lib/api-retry';
 	import LocalAnalysisSetup from '$lib/components/LocalAnalysisSetup.svelte';
 	import AnalysisPanel from '$lib/components/viewer/AnalysisPanel.svelte';
@@ -217,6 +218,17 @@
 	function openAnalysis() {
 		fitDialogTab = fitResult ? 'results' : 'configure';
 		fitDialogOpen = true;
+	}
+	async function inspectRun(job: FitJob) {
+		const source = dataset;
+		if (!source) return;
+		const client = analysis;
+		await client.loadResult(job, source);
+		if (inspectableResult(client.results, job, source)) {
+			fitDialogTab = 'results';
+			fitDialogOpen = true;
+		} else if (!client.error)
+			client.error = 'The maps for this run are no longer available in this session.';
 	}
 	localAnalysis.onresult = browserAnalysis.onresult = (result) => {
 		for (const item of catalog.filter((s) => s.sha256 === result.report.dataset.sha256))
@@ -958,6 +970,7 @@
 							{slice}
 							bind:openPanel={preferences.current.analysisOpen}
 							onopen={openAnalysis}
+							oninspect={inspectRun}
 							onselect={configureFit}
 						/>
 					</div>

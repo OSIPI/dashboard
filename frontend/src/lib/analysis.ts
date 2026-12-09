@@ -97,6 +97,18 @@ export type ImageOverlay = {
 	showInvalid: boolean;
 };
 
+/**
+ * The loaded result of a completed run when it can be shown for the open dataset.
+ * Run history uses this to decide whether "Inspect result" can open the result view.
+ */
+export function inspectableResult(
+	results: FitResult[],
+	job: FitJob,
+	dataset: Dataset
+): FitResult | undefined {
+	if (job.state !== 'completed' || job.sourceHash !== dataset.sha256) return undefined;
+	return compatibleFitResults(results, dataset).find((result) => result.id === job.id);
+}
 export function compatibleFitResults(results: FitResult[], dataset: Dataset): FitResult[] {
 	return results.filter(
 		(result) =>
