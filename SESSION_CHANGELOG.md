@@ -59,3 +59,5 @@ Focused TypeScript compilation (DCE/catalog) and Svelte client compilation (DCE/
 2026-12-07 · OpenCode · Implemented P1 browser DCE analysis for five kinetic models, two conversions and VFA T1, with checksum-pinned AIF, cancellable batch processing, maps and exports. Updated catalog and #38 as unpublished. Svelte check and Python syntax passed; viewer and worker module responded locally. No fit or application tests run.
 
 2026-12-07 · OpenCode · Created a six-slide PowerPoint on IVIM, P1 DCE fitting, DICOM preview, catalog coverage, and verification next steps. Reviewed six Quick Look renders and checked the PPTX ZIP/XML and speaker notes; no application work or tests performed.
+
+2026-12-09 · Claude Code · Brought the local P1 browser DCE analysis and OHIF-41 local DICOM preview onto a branch from current main. Added exclusion of fits whose estimate sits on an OSIPY model bound, with a visible count. Ran `dce-fit.py` with OSIPY 0.1.4 in native Python on the pinned P1 DICOMs and AIF (checksums matched) for all five models, both conversions and VFA T1; not run inside Pyodide. `bun run check` and build passed; the 3 Bun test failures also fail on main.

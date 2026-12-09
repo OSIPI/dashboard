@@ -162,7 +162,9 @@
 			selectedVoxels: result.selected,
 			validT1Voxels: result.t1Count,
 			osipyQualityKineticVoxels: config.model === 'vfa' ? null : result.kineticCount,
-			quality: 'OSIPY quality masks and finite outputs; not independent scientific validation.',
+			boundExcludedVoxels: config.model === 'vfa' ? null : result.boundCount,
+			quality:
+				'OSIPY quality masks, finite outputs and no estimate on a model bound; not independent scientific validation.',
 			maps: result.maps.map(({ name, units }) => ({ name, units }))
 		};
 		download(
@@ -271,6 +273,10 @@
 					{#if job.config.model !== 'vfa'}
 						{job.result.kineticCount.toLocaleString()} passed the OSIPY kinetic quality mask and finite-output
 						checks.
+						{#if job.result.boundCount}
+							{job.result.boundCount.toLocaleString()} were excluded because an estimate reached a model
+							bound.
+						{/if}
 					{/if}
 					Elapsed {job.seconds.toFixed(1)} s. Not a scientific validation result.
 				</p>

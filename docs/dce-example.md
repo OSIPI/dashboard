@@ -127,11 +127,14 @@ public APIs run inside a **Pyodide 0.27.7** Web Worker, without a server.
   has 65 plasma concentration samples. Fetch fixed bytes and verify SHA-256
   `fc0793a4328723cc336c3f27384211756678368251617cf3f5b937e0b6f19b1a`.
   Preserve the published baseline noise (including negative values). There
-  is no AIF estimation, smoothing, B1 correction or correction for T2*.
+  is no AIF estimation, smoothing, B1 correction or correction for T2\*.
   Dose and administration rate are not inferred.
 - The worker preserves OSIPY's T1/kinetic quality masks, keeps invalid maps
   as NaN, and excludes unusable inputs and flat concentration curves before
-  kinetic fitting. The conversion retains OSIPY's built-in nonnegative tissue
+  kinetic fitting. A voxel whose estimate lies on one of OSIPY's model
+  bounds (for example `ve = 1`, `PS = 50` or `vp = 0`) is treated as not
+  converged: it stays out of the kinetic validity mask and its maps, and the
+  panel and report give the number of voxels excluded this way. The conversion retains OSIPY's built-in nonnegative tissue
   concentration handling. The linear conversion is an approximation, not
   interchangeable with SPGR. The models have different assumptions; running
   them on P1 is not evidence that each is an appropriate model for the tissue.

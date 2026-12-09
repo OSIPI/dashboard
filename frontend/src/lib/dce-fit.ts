@@ -44,6 +44,8 @@ export type DceFitResult = {
 	kineticValid: Float32Array;
 	t1Count: number;
 	kineticCount: number;
+	/** Voxels excluded because an estimate sits on an OSIPY model bound. */
+	boundCount: number;
 	selected: number;
 	pythonVersion: string;
 	voxelTrace?: {

@@ -29,6 +29,7 @@ def dce_batch(raw):
     t1_values = np.where(t1_valid, t1.t1_map.values, np.nan)
     maps = [("T1", "ms", t1_values)]
     kinetic_valid = np.zeros(t1_valid.shape, dtype=bool)
+    at_bound = np.zeros(t1_valid.shape, dtype=bool)
     trace = None
 
     if p["model"] != "vfa":
@@ -62,6 +63,14 @@ def dce_batch(raw):
             kinetic_valid = usable & fit.quality_mask
             for param in fit.parameter_maps.values():
                 kinetic_valid &= np.isfinite(param.values)
+            # An estimate pinned to an OSIPY model bound is not a converged fit.
+            for name, (low, high) in get_model(p["model"]).get_bounds().items():
+                values = fit.parameter_maps[name].values
+                tolerance = 1e-6 * max(1.0, high - low)
+                at_bound |= kinetic_valid & (
+                    (np.abs(values - low) <= tolerance) | (np.abs(values - high) <= tolerance)
+                )
+            kinetic_valid &= ~at_bound
             maps += [
                 (name, param.units, np.where(kinetic_valid, param.values, np.nan))
                 for name, param in fit.parameter_maps.items()
@@ -85,6 +94,7 @@ def dce_batch(raw):
         "maps": [{"name": name, "units": units, "values": clean(values)} for name, units, values in maps],
         "t1Valid": t1_valid.ravel().astype(int).tolist(),
         "kineticValid": kinetic_valid.ravel().astype(int).tolist(),
+        "atBound": int(np.count_nonzero(at_bound)),
         "trace": trace,
     }, allow_nan=False)
 

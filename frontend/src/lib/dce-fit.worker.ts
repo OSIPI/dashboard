@@ -59,6 +59,7 @@ type Batch = {
 	maps: { name: string; units: string; values: (number | null)[] }[];
 	t1Valid: number[];
 	kineticValid: number[];
+	atBound: number;
 	trace: Pick<NonNullable<DceFitResult['voxelTrace']>, 'concentration' | 'fitted'> | null;
 };
 
@@ -97,6 +98,7 @@ self.onmessage = async ({ data }: MessageEvent<DceFitInput>) => {
 		const kineticValid = new Float32Array(gridSize);
 		let t1Count = 0,
 			kineticCount = 0,
+			boundCount = 0,
 			lastUpdate = 0;
 		let voxelTrace: DceFitResult['voxelTrace'];
 		for (let start = 0; start < count; start += BATCH) {
@@ -157,6 +159,7 @@ self.onmessage = async ({ data }: MessageEvent<DceFitInput>) => {
 					kineticCount++;
 				}
 			}
+			boundCount += output.atBound;
 			if (output.trace) voxelTrace = { ...output.trace, timeSeconds: time, aif };
 			if (end === count || performance.now() - lastUpdate > 100) {
 				send({
@@ -178,6 +181,7 @@ self.onmessage = async ({ data }: MessageEvent<DceFitInput>) => {
 					kineticValid,
 					t1Count,
 					kineticCount,
+					boundCount,
 					selected: count,
 					pythonVersion,
 					voxelTrace
